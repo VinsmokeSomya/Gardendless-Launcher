@@ -26,5 +26,5 @@
 
 ## Tested for 1.0.0
 
-All of the above on December 26 and 27, 2026, with 0.16.31 on Windows 11, and 7 with 0.16.44. **Not tested:** Windows 10, an ARM PC, a screen with scaling, a second monitor, and a
-real download of the released files.
+All of the above on December 26 and 27, 2026, with 0.16.31 on Windows 11, and 7 with 0.16.44. After the release, an older launcher found
+1.0.0 on the public page and updated itself in 6 seconds. **Not tested:** Windows 10, an ARM PC, a screen with scaling, a second monitor.

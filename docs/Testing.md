@@ -1,0 +1,30 @@
+# Testing
+
+**Never test with a save that somebody plays with.** These settings give the launcher and the game folders of their own. Set them only for the program that you start:
+
+| Variable | What it does |
+|---|---|
+| `GARDENDLESS_LAUNCHER_DATA` | The launcher's own folder. It also turns the test mode on: without it the others do nothing, and the player's game is not found |
+| `GARDENDLESS_GAME_DATA` | The folder in which the game keeps its save |
+| `GARDENDLESS_SERVER` | A server on this PC instead of GitHub, such as `http://127.0.0.1:8899`. It gets only the last part of each address |
+| `GARDENDLESS_SETUP_OPTIONS` | For the game's Setup, such as `/S /D=D:\Test`. The game is then found like for a player |
+| `GARDENDLESS_ROOM` | So many bytes are free on the disk |
+
+`Gardendless Launcher.exe --launcher` always shows the start screen. `launcher.log` says what happened.
+
+## Before a Release
+
+1. **New player:** no game, download, install, Play, close. The save is read, the cheat window has all worlds.
+2. **Cut connection, damaged file, full disk, no connection:** a clear message, and the download goes on where it was.
+3. **Cheats:** a world, a plant, an upgrade, coins and gems, Skip the Original Game. Play, and look at the map. Undo. Wrong numbers: `-5`, `1.5`, text, too high.
+4. **Two players in the save:** only the current one changes.
+5. **Settings page** of the game: every switch, the scroll bar with mouse and wheel, on the title and on the map.
+6. **A level** that comes after the skipped ones, with a plant that was unlocked.
+7. **An untested version** of the game: Not Tested, and the way back.
+8. **Setup:** install, update from the version before, a changed `Update.txt`, a damaged Setup, Setup while the launcher is open, uninstall. Settings and old copies stay.
+9. **Portable:** everything is in `Data` beside the program, and the update button opens the page.
+
+## Tested for 1.0.0
+
+All of the above on December 26 and 27, 2026, with 0.16.31 on Windows 11, and 7 with 0.16.44. **Not tested:** Windows 10, an ARM PC, a screen with scaling, a second monitor, and a
+real download of the released files.

@@ -14,7 +14,7 @@ The game is in none of them.
 ## A Release
 
 1. Raise `VERSION`. An update must have a higher version than the installed one. Never use a version twice.
-2. Write `docs/Release Notes/<version>.md` in players' words, and finish `docs/History/<version>.md`.
+2. Write `docs/Release Notes/<version>.md` in players' words, and finish `docs/History/<version>.md`. The version is in `README.md` too.
 3. Run `.\scripts\Check-Repo.ps1`, commit, and build both packages with `.\scripts\Build-Release.ps1`. It needs the compiler and Inno Setup
    ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 4. Test the packages: install, Play, update from the version before, uninstall.

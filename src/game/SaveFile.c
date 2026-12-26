@@ -7,6 +7,7 @@
 #include <string.h>
 #include <wincrypt.h>
 
+enum { DATA_FORMAT = 3 };   /* of Game.json: a new number makes Save.js read the game again */
 enum { WON = 3 };   /* in the save: 3 is a level that was just won, 4 one whose place on the map shows it */
 
 static const wchar_t *in_folder(const wchar_t *name, wchar_t path[MAX_PATH + 64])
@@ -77,7 +78,7 @@ game_data *data_load(void)
     game_data *d = calloc(1, sizeof *d);
     json_file f = open_ours(L"Game.json");
     const json *from = json_get(f.root, "data"), *plants = json_get(from, "plants"), *worlds = json_get(from, "worlds");
-    if (!d || !plants || !worlds || !worlds->count) { close_json(&f); free(d); return NULL; }
+    if (!d || !plants || !worlds || !worlds->count || json_number(f.root, "format", 1) != DATA_FORMAT) { close_json(&f); free(d); return NULL; }
     d->text = f.text;
     d->root = f.root;
     for (const json *p = plants->first; p && d->plants < MOST_PLANTS; p = p->next) {
@@ -93,6 +94,8 @@ game_data *data_load(void)
         w->id = (int)json_number(p, "id", -1);
         w->always = json_true(p, "always");
         w->levels = levels ? levels->count : 0;
+        w->original = (int)json_number(p, "original", 0);
+        if (w->original > w->levels) w->original = w->levels;
         wide(json_string(p, "name"), w->name, 48);
         for (const json *g = gains ? gains->first : NULL; g && w->plants < MOST_GAINS; g = g->next) {
             int id = (int)json_number(g, "id", -1), i = 0;
@@ -139,6 +142,13 @@ void progress_set_world(const game_data *d, progress *p, int world, int level)
     if (level < 0 && w->always) level = 0;
     p->level[world] = level;
     for (int i = 0; i < w->plants; i++) p->plant[w->plant[i].plant] = d->plant[w->plant[i].plant].start || comes(w, w->plant[i].level, level);
+}
+
+int progress_skip_original(const game_data *d, progress *p)
+{
+    int changed = 0;
+    for (int i = 0; i < d->worlds; i++) if (d->world[i].original && p->level[i] < d->world[i].original) { progress_set_world(d, p, i, d->world[i].original); changed++; }
+    return changed;
 }
 
 /* ------------------------------------------------------------ reading a player */
@@ -349,7 +359,7 @@ void save_script_head(text_buffer *script, const wchar_t *version)
     text_print(script, "const WISH = ");
     if (wish.root) text_add(script, wish.root->raw, wish.root->raw_length);
     else text_print(script, "null");
-    text_print(script, ";\nconst WANTS_DATA = %s;\n", json_get(data.root, "data") && !wcscmp(known, version) ? "false" : "true");
+    text_print(script, ";\nconst WANTS_DATA = %s;\n", json_get(data.root, "data") && json_number(data.root, "format", 1) == DATA_FORMAT && !wcscmp(known, version) ? "false" : "true");
     if (wish.text && !wish.root) log_line(L"%ls cannot be read and is left out", in_folder(L"Wishes.json", path));
     close_json(&wish);
     close_json(&data);
@@ -370,7 +380,7 @@ void save_hear(const char *message, size_t length, const wchar_t *version)
         close_json(&wish);
     } else if (!strcmp(kind, "data")) {
         text_buffer t = { 0 };
-        text_print(&t, "{\"version\":\"%ls\",\"data\":", version);
+        text_print(&t, "{\"version\":\"%ls\",\"format\":%d,\"data\":", version, DATA_FORMAT);
         text_add(&t, message, length);
         text_add(&t, "}", 1);
         if (!t.failed && write_file(in_folder(L"Game.json", path), t.data, t.length)) log_line(L"the worlds and plants of %ls are known", version);

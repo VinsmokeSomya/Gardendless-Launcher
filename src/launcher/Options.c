@@ -11,7 +11,7 @@
 
 enum { WIDTH = 640, HEIGHT = 363 };
 enum { GAME, MODS, SAVES, ABOUT, PAGES };
-enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID, ID_CHECK, ID_NEWEST, ID_BETAS };
+enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID, ID_CHECK, ID_NEWEST, ID_BETAS, ID_ORIGINAL, ID_CHEATS_SAID };
 
 static HWND g_self, g_page[PAGES];
 static HFONT g_font, g_bold;
@@ -119,8 +119,10 @@ static void build(void)
     p = g_page[MODS];
     SendMessageW(add(p, L"STATIC", L"Cheats", 0, 14, 14, 270, 20, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
     add(p, L"STATIC", L"Win Levels, Open Worlds, and Unlock Plants. Set Your Coins and Gems.", 0, 14, 38, 270, 36, -1);
-    add(p, L"BUTTON", L"Open &Cheat Window...", WS_TABSTOP, 14, 78, 152, 28, ID_CHEATS);
-    add(p, L"STATIC", L"Your Cheats Count from the Next Play. A Copy of Your Save Is Kept First.", 0, 14, 116, 270, 40, -1);
+    add(p, L"BUTTON", L"Open &Cheat Window...", WS_TABSTOP, 14, 78, 176, 28, ID_CHEATS);
+    add(p, L"BUTTON", L"Skip the O&riginal Game...", WS_TABSTOP, 14, 114, 176, 28, ID_ORIGINAL);
+    add(p, L"STATIC", L"The Levels of PvZ2 Itself Count as Won. New Levels and Worlds Stay for You to Play.", 0, 14, 148, 270, 36, -1);
+    add(p, L"STATIC", L"Your Cheats Count from the Next Play. A Copy of Your Save Is Kept First.", 0, 14, 190, 270, 36, ID_CHEATS_SAID);
     add(p, L"STATIC", L"", SS_ETCHEDVERT, 298, 14, 2, 230, -1);
     SendMessageW(add(p, L"STATIC", L"Mods", 0, 314, 14, 270, 20, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
     add(p, L"BUTTON", L"Our &New Look", BS_AUTOCHECKBOX | WS_TABSTOP, 314, 38, 270, 20, ID_LOOK);
@@ -163,6 +165,7 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_CHEATS: cheats_open(h); return 0;
+        case ID_ORIGINAL: if (cheats_skip_original(h)) SetDlgItemTextW(g_page[MODS], ID_CHEATS_SAID, L"Saved. Press Play to Use It. Undo Is in the Cheat Window."); return 0;
         case ID_CHECK: SetDlgItemTextW(g_page[GAME], ID_NEWEST, L"Checking..."); EnableWindow(GetDlgItem(g_page[GAME], ID_CHECK), FALSE); launcher_ask_versions(true); return 0;
         case ID_BACK: case ID_EXPORT: case ID_IMPORT: saves_command(LOWORD(wp)); return 0;
         case ID_BROWSE: {

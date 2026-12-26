@@ -98,6 +98,16 @@ void download_delete(const download *d)
     part_path(d, path);
     DeleteFileW(path);
 }
+void download_delete_own(void)
+{
+    wchar_t path[MAX_PATH + 300];
+    WIN32_FIND_DATAW found;
+    swprintf(path, MAX_PATH + 300, L"%ls\\Gardendless-Launcher-*-Setup.exe", folder());
+    HANDLE list = FindFirstFileW(path, &found);
+    if (list == INVALID_HANDLE_VALUE) return;
+    do { swprintf(path, MAX_PATH + 300, L"%ls\\%ls", folder(), found.cFileName); DeleteFileW(path); } while (FindNextFileW(list, &found));
+    FindClose(list);
+}
 
 bool file_checksum(const wchar_t *path, char sha256[65])
 {

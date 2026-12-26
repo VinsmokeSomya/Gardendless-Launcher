@@ -27,7 +27,7 @@ enum { WIDTH = 640, HEIGHT = 448 };
 enum { WORLDS, PREMIUM, MONEY, PAGES };
 enum {
     ID_TABS = 100, ID_UNDO, ID_STATUS, ID_APPLY,
-    ID_LIST = 110, ID_NAME, ID_LOCKED, ID_OPEN, ID_FINISHED, ID_LEVEL, ID_LEVEL_TEXT, ID_COUNT, ID_PLANTS, ID_SKIP, ID_ALL,
+    ID_LIST = 110, ID_NAME, ID_LOCKED, ID_OPEN, ID_FINISHED, ID_LEVEL, ID_LEVEL_TEXT, ID_COUNT, ID_PLANTS, ID_SKIP, ID_ALL, ID_ORIGINAL,
     ID_SEARCH = 130, ID_UNLOCK, ID_FREE_COUNT, ID_FREE,
     ID_MONEY = 140   /* coins from here on, gems 10 later: the field, the line below it, three buttons */
 };
@@ -200,14 +200,15 @@ static HWND add(HWND parent, const wchar_t *kind, const wchar_t *text, DWORD sty
 
 static void build_worlds(HWND p)
 {
-    HWND list = add(p, WC_LISTVIEWW, L"", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_TABSTOP, 12, 12, 214, 292, ID_LIST);
+    HWND list = add(p, WC_LISTVIEWW, L"", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_TABSTOP, 12, 12, 214, 262, ID_LIST);
     ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
     ListView_InsertColumn(list, 0, (&(LVCOLUMNW){ .mask = LVCF_WIDTH, .cx = S(126) }));
     ListView_InsertColumn(list, 1, (&(LVCOLUMNW){ .mask = LVCF_WIDTH | LVCF_FMT, .fmt = LVCFMT_RIGHT, .cx = S(64) }));
     for (int i = 0; i < g_data->worlds; i++) ListView_InsertItem(list, (&(LVITEMW){ .mask = LVIF_TEXT, .iItem = i, .pszText = g_data->world[i].name }));
     ListView_SetItemState(list, g_world, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-    add(p, L"BUTTON", L"&Skip a Level", WS_TABSTOP, 12, 312, 92, 26, ID_SKIP);
-    add(p, L"BUTTON", L"&Finish All Worlds", WS_TABSTOP, 110, 312, 116, 26, ID_ALL);
+    add(p, L"BUTTON", L"&Skip a Level", WS_TABSTOP, 12, 282, 92, 26, ID_SKIP);
+    add(p, L"BUTTON", L"&Finish All Worlds", WS_TABSTOP, 110, 282, 116, 26, ID_ALL);
+    add(p, L"BUTTON", L"Skip the O&riginal Game...", WS_TABSTOP, 12, 314, 214, 26, ID_ORIGINAL);
     SendMessageW(add(p, L"STATIC", L"", SS_NOPREFIX, 240, 10, 350, 24, ID_NAME), WM_SETFONT, (WPARAM)g_bold, FALSE);
     static const wchar_t *const states[3] = { L"&Locked", L"&Open", L"Fi&nished" };
     for (int i = 0; i < 3; i++) add(p, L"BUTTON", states[i], BS_AUTORADIOBUTTON | BS_PUSHLIKE | WS_TABSTOP | (i ? 0 : WS_GROUP), 240 + i * 82, 38, 76, 26, ID_LOCKED + i);
@@ -264,7 +265,51 @@ static void build(void)
 
 /* ------------------------------------------------------------- what is clicked */
 
+static void tell_play_first(HWND owner)
+{
+    launcher_tell(owner, L"Press Play Once First", L"The Launcher Learns the Worlds, the Plants and Your Save While the Game Runs. Wait About 20 Seconds on the Title, Then Close the Game and Come Back.");
+}
+
 static bool waiting(void) { progress a, b; return save_load(g_data, &a, &b) && memcmp(&a, &b, sizeof a); }
+
+/* Every world with its numbers, so that nobody has to guess what is skipped. */
+static bool ask_skip(HWND owner, const game_data *d, progress *p)
+{
+    progress then = *p;
+    if (!progress_skip_original(d, &then)) { launcher_tell(owner, L"Nothing to Skip", L"You Have Won All Levels of PvZ2 Itself Already."); return false; }
+    wchar_t *text = calloc(4000, sizeof *text), others[400] = L"";
+    if (!text) return false;
+    wcscpy(text, L"These Levels Are from PvZ2 Itself. They Count as Won, and You Get Their Plants:\n\n");
+    for (int i = 0; i < d->worlds; i++) {
+        const game_world *w = &d->world[i];
+        if (wcslen(text) > 2800 || wcslen(others) > 300) break;
+        if (w->original) swprintf(text + wcslen(text), 200, L"\u2022 %ls: Level 1 to %d of %d\n", w->name, w->original, w->levels);
+        else swprintf(others + wcslen(others), 90, L"\u2022 %ls: All %d Levels\n", w->name, w->levels);
+    }
+    swprintf(text + wcslen(text), 900, L"\nThis Stays for You to Play:\n\n\u2022 All Later Levels of These Worlds\n%ls\u2022 The Extra Levels and the Quests\n\n"
+             L"It Counts from the Next Play. A Copy of Your Save Is Kept First.", others);
+    bool yes = launcher_ask(owner, L"Skip the Original Game?", text, L"&Skip");
+    free(text);
+    if (yes) *p = then;
+    return yes;
+}
+
+bool cheats_skip_original(HWND owner)
+{
+    game_data *d = data_load();
+    progress now, then;
+    bool known = d && save_load(d, &now, &then), done = false;
+    if (!known) tell_play_first(owner);
+    else if (ask_skip(owner, d, &then)) done = wish_save(d, &now, &then);
+    data_free(d);
+    return done;
+}
+
+static void saved(bool ok)
+{
+    say(ok ? L"Saved. Press Play to Use It" : L"Could Not Be Saved. Is the Disk Full?");
+    if (ok) { EnableWindow(GetDlgItem(g_self, ID_UNDO), TRUE); EnableWindow(GetDlgItem(g_self, ID_APPLY), FALSE); }
+}
 
 static void command(int id, int code)
 {
@@ -274,8 +319,7 @@ static void command(int id, int code)
     case IDCANCEL: SendMessageW(g_self, WM_CLOSE, 0, 0); return;
     case IDOK: case ID_APPLY:
         if (!IsWindowEnabled(GetDlgItem(g_self, ID_APPLY))) return;
-        if (wish_save(g_data, &g_now, &g_then)) { say(L"Saved. Press Play to Use It"); EnableWindow(GetDlgItem(g_self, ID_UNDO), TRUE); EnableWindow(GetDlgItem(g_self, ID_APPLY), FALSE); }
-        else say(L"Could Not Be Saved. Is the Disk Full?");
+        saved(wish_save(g_data, &g_now, &g_then));
         return;
     case ID_UNDO:
         wish_forget();
@@ -290,6 +334,11 @@ static void command(int id, int code)
     case ID_FINISHED: progress_set_world(g_data, &g_then, g_world, w->levels); changed(); return;
     case ID_SKIP: progress_set_world(g_data, &g_then, g_world, level + 1); changed(); return;
     case ID_ALL: for (int i = 0; i < g_data->worlds; i++) progress_set_world(g_data, &g_then, i, g_data->world[i].levels); changed(); return;
+    case ID_ORIGINAL:
+        if (!ask_skip(g_self, g_data, &g_then)) return;
+        changed();
+        if (!g_wrong[0] && !g_wrong[1]) saved(wish_save(g_data, &g_now, &g_then));
+        return;
     case ID_SEARCH: if (code == EN_CHANGE) { fill_free(); show_free(); } return;
     case ID_UNLOCK: for (int i = 0; i < g_data->plants; i++) if (is_free(i)) g_then.plant[i] = true; changed(); return;
     case ID_FREE: {
@@ -358,7 +407,7 @@ void cheats_open(HWND owner)
     if (!registered) { launcher_register(L"GardendlessCheats", cheats_proc); plant_grid_register(); registered = true; }
     g_data = data_load();
     if (!g_data || !save_load(g_data, &g_now, &g_then)) {
-        launcher_tell(owner, L"Press Play Once First", L"The Launcher Learns the Worlds, the Plants and Your Save While the Game Runs. Wait Until You See the Title, Then Close the Game and Come Back.");
+        tell_play_first(owner);
         data_free(g_data);
         g_data = NULL;
         return;

@@ -75,6 +75,11 @@
 
     // ------------------------------------------------------- worlds, plants, pictures
 
+    // How many main levels PvZ2 itself has in each of its worlds. "Skip the Original Game" counts these as won. Later levels, such as the
+    // expansion of Ancient Egypt after level 25, and the worlds that are not here are left to be played.
+    // The numbers are those of the table in the PvZ wiki (plantsvszombies.wiki.gg, "Plants vs. Zombies 2"), read on December 27, 2026.
+    const ORIGINAL = { egypt: 25, pirate: 25, cowboy: 25, future: 25, dark: 20, beach: 32, iceage: 30, lostcity: 32, eighties: 32, dino: 32, modern: 34 };
+
     const get = async name => System.import(`chunks:///_virtual/${name}.ts`);
 
     // The way through a world is a tree of places: levels, plants, upgrades, gift boxes and doors to extra levels. For each plant and upgrade
@@ -123,7 +128,7 @@
             try {
                 const world = readWorld(node.getComponent('WorldMap'), Kind, UpgradeEnum);
                 const known = Object.keys(names).find(key => key.toLowerCase() === code);
-                data.worlds.push({ id: Worlds[code], name: names[known]?.Name?.en ?? file, always: AllPlayerProperties.StartingWorlds.includes(Worlds[code]), ...world });
+                data.worlds.push({ id: Worlds[code], name: names[known]?.Name?.en ?? file, always: AllPlayerProperties.StartingWorlds.includes(Worlds[code]), original: ORIGINAL[code] ?? 0, ...world });
             } catch (error) { console.warn(`[save] ${code}: ${error.message}`); }
             node.destroy();
         }

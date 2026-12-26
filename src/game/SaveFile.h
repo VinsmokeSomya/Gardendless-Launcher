@@ -16,6 +16,7 @@ typedef struct {
     int id;
     wchar_t name[48];
     bool always;                             /* open from the start, as Ancient Egypt */
+    int original;                            /* so many of its first main levels are from PvZ2 itself; 0: a new world */
     int levels, plants, upgrades;
     gain plant[MOST_GAINS];
     int upgrade[MOST_GAINS];                 /* the main level after which each comes */
@@ -48,6 +49,10 @@ BYTE *data_pictures(const game_data *d, DWORD *size);
 
 /* Changes a world to so many levels won, with its plants: what comes on the way is unlocked, what comes later is not. */
 void progress_set_world(const game_data *d, progress *p, int world, int level);
+
+/* The levels of PvZ2 itself count as won. Later levels, new worlds, extra levels and quests stay, and nobody loses what is won already.
+ * The number of worlds that changed. */
+int progress_skip_original(const game_data *d, progress *p);
 
 /* What the player has, and what it becomes at the next Play: the same when nothing is wished. False: no copy of the save yet. */
 bool save_load(const game_data *d, progress *now, progress *then);

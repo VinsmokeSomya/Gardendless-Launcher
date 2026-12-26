@@ -29,6 +29,8 @@ void download_path(const download *d, wchar_t path[MAX_PATH + 128]);
 /* Is it completely here? Its checksum was right when it got this name. */
 bool download_is_here(const download *d);
 void download_delete(const download *d);
+/* Deletes the Setup that brought this launcher. One that is still running stays until the next time. */
+void download_delete_own(void);
 
 /* A small text file, at most 4 MB. False: no connection, or the server says no. Our addresses are https; only tests may use another one. */
 bool download_text(const wchar_t *url, text_buffer *text);

@@ -11,8 +11,8 @@ Only what comes next, and what somebody must know to go on. What is done is in [
 | **2** | Start screen, find the game, Play with our look | No old picture appears; every setting works on the title, on the map and in a level | Done. A level has no settings page, only its own pause page |
 | **3** | Cheat window, Undo, copies of the save | All worlds, all plants and all wrong numbers are tested | Done |
 | **4** | Download, the update icon, back to the tested version | It works with a cut connection and a damaged file too | Done |
-| **5** | Setup and portable ZIP | Installing, updating and uninstalling keep the save | Next |
-| **6** | The owner installs it, moves the save and plays | The owner says yes | |
+| **5** | Setup and portable ZIP | Installing, updating and uninstalling keep the save | Done |
+| **6** | A full trial; then the owner installs it, moves the save and plays | The owner says yes | Next |
 | **7** | The repo becomes public, release 1.0.0 | Only when the owner says so | |
 
 ## Version 2

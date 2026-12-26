@@ -9,8 +9,9 @@ enum { WIDE = 392, EDGE = 15, ID_LATER = 1, ID_DO, ID_CHECK };
 static const COLORREF back = RGB(23, 19, 15), frame = RGB(91, 74, 53), ink = RGB(238, 238, 238), dim = RGB(170, 170, 170), good = RGB(139, 212, 106), fresh = RGB(255, 176, 74);
 
 typedef struct {
-    wchar_t version[64], state[48], text[260], later[40], act[48];
-    bool is_good, act_is_main;
+    wchar_t version[64], state[48], text[400], later[40], act[48];
+    wchar_t own[64], own_state[32];   /* the launcher's row */
+    bool is_good, own_is_good, act_is_main, own_wanted;
     download wanted;
 } view;
 
@@ -62,6 +63,22 @@ static view look(void)
         wcscpy(v.text, L"The Game Is Up to Date.");
         v.is_good = true;
     }
+
+    /* A newer launcher comes first: perhaps it is the one that knows the new version of the game. */
+    versions all = versions_get();
+    int order = *all.launcher.version ? version_order(all.launcher.version, LAUNCHER_VERSION) : 0;
+    v.own_is_good = order <= 0;
+    if (order <= 0) wcscpy(v.own, LAUNCHER_VERSION);
+    if (*all.launcher.version && order <= 0) wcscpy(v.own_state, L"Up to Date");
+    if (order > 0) {
+        swprintf(v.own, 64, LAUNCHER_VERSION L" \u2192 %ls", all.launcher.version);
+        wcscpy(v.own_state, L"New Version");
+        swprintf(v.text, 400, L"What's New: %ls\nYour Saves and Settings Stay as They Are.", all.launcher_notes);
+        wcscpy(v.later, L"Later");
+        wcscpy(v.act, launcher_is_installed() ? L"Update Now" : L"Open the Download Page");
+        v.act_is_main = v.own_wanted = true;
+        v.wanted = all.launcher;
+    }
     return v;
 }
 
@@ -69,6 +86,8 @@ bool updates_has_news(void)
 {
     bool beta;
     download d = newest(&beta);
+    versions v = versions_get();
+    if (*v.launcher.version && version_order(v.launcher.version, LAUNCHER_VERSION) > 0) return true;
     return *g_game && *g_version && (version_order(d.version, g_version) > 0 || wcscmp(g_version, GAME_TESTED));
 }
 
@@ -121,15 +140,15 @@ static void paint(HDC dc)
     for (int i = 0; i < 2; i++, y += S(27)) {
         RECT rule = { left, y, left + wide, y + max(1, S(1)) };
         FillRect(dc, &rule, line);
-        bool fine = i ? v.is_good : true;
+        bool fine = i ? v.is_good : v.own_is_good;
         float u = (float)S(100) / 100, cx = (float)left + 4 * u, cy = (float)y + 14 * u;
         if (fine) {
             shape_line(dc, cx - 3.6f * u, cy + .2f * u, cx - 1.1f * u, cy + 2.8f * u, 1.5f * u, good);
             shape_line(dc, cx - 1.1f * u, cy + 2.8f * u, cx + 3.9f * u, cy - 3.4f * u, 1.5f * u, good);
         } else shape_disc(dc, cx, cy, 3.4f * u, fresh);
         put(dc, g_bold, ink, i ? L"Gardendless" : L"Launcher", left + S(18), y + S(5), S(94), DT_SINGLELINE);
-        put(dc, g_font, ink, i ? v.version : LAUNCHER_VERSION, left + S(112), y + S(5), S(140), DT_SINGLELINE);
-        put(dc, g_font, fine ? good : fresh, i ? v.state : L"", left + S(180), y + S(5), wide - S(180), DT_SINGLELINE | DT_RIGHT);
+        put(dc, g_font, ink, i ? v.version : v.own, left + S(112), y + S(5), S(140), DT_SINGLELINE);
+        put(dc, g_font, fine ? good : fresh, i ? v.state : v.own_state, left + S(180), y + S(5), wide - S(180), DT_SINGLELINE | DT_RIGHT);
     }
     put(dc, g_font, ink, v.text, left, y + S(4), wide, DT_WORDBREAK);
     wchar_t text[64];
@@ -220,7 +239,8 @@ static LRESULT CALLBACK proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         if (LOWORD(wp) == ID_DO) {
             view v = look();
             updates_close();
-            launcher_get(&v.wanted);
+            if (v.own_wanted) launcher_update_self(&v.wanted);
+            else launcher_get(&v.wanted);
         }
         return 0;
     case WM_NCHITTEST: return HTCLIENT;

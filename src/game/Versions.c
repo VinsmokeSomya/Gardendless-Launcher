@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "Versions.h"
 #include "Settings.h"
+#include "Signature.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define RELEASES L"https://api.github.com/repos/NanGarden31415926/PvZ2-Gardendless-GitHubLevels/releases?per_page=30"
+#define LAUNCHER_FILE L"https://github.com/VinsmokeSomya/Gardendless-Launcher/releases/latest/download/Update.txt"
 
 const download tested_version = { GAME_SETUP_URL, GAME_TESTED, GAME_SETUP_SIZE, GAME_SETUP_SHA256 };
 
@@ -70,6 +72,39 @@ static bool read_releases(const char *text, size_t length, versions *v)
     return *v->stable.version || *v->beta.version;
 }
 
+/* The value of a line "name=value". */
+static bool read_line(const char *text, const char *name, char *out, size_t size)
+{
+    size_t n = strlen(name);
+    for (const char *p = text; p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
+        if (strncmp(p, name, n) || p[n] != '=') continue;
+        size_t length = strcspn(p + n + 1, "\r\n");
+        if (length >= size) return false;
+        memcpy(out, p + n + 1, length);
+        out[length] = 0;
+        return true;
+    }
+    return false;
+}
+
+/* scripts/release/Make-Update-File.ps1 writes this file. Everything above its last line is signed. */
+static bool read_launcher(char *text, versions *v)
+{
+    char signature[140], version[24], url[512], size[24], notes[900];
+    char *last = strstr(text, "signature=");
+    if (!last || !read_line(last, "signature", signature, sizeof signature) || !signed_by_us(text, (size_t)(last - text), signature)) { log_line(L"the launcher's update file is not signed by us"); return false; }
+    *last = 0;
+    download d = { 0 };
+    if (!read_line(text, "version", version, sizeof version) || !read_line(text, "setup", url, sizeof url) || !read_line(text, "size", size, sizeof size) ||
+        !read_line(text, "sha256", d.sha256, sizeof d.sha256) || !read_line(text, "notes", notes, sizeof notes)) return false;
+    MultiByteToWideChar(CP_UTF8, 0, version, -1, d.version, 24);
+    MultiByteToWideChar(CP_UTF8, 0, url, -1, d.url, 512);
+    MultiByteToWideChar(CP_UTF8, 0, notes, -1, v->launcher_notes, 300);
+    d.size = _strtoi64(size, NULL, 10);
+    v->launcher = d;
+    return true;
+}
+
 typedef struct { HWND window; UINT message; bool now; } question;
 
 static DWORD WINAPI ask(void *p)
@@ -106,9 +141,11 @@ static DWORD WINAPI ask(void *p)
         answered = !q.now && age <= 3600 && *v.stable.version;
     }
     text_free(&text);
-    if (*v.stable.version || *v.beta.version) {
+    if (download_text(LAUNCHER_FILE, &text)) read_launcher(text.data, &v);
+    text_free(&text);
+    if (*v.stable.version || *v.beta.version || *v.launcher.version) {
         SYSTEMTIME utc;
-        v.known = true;
+        v.known = *v.stable.version || *v.beta.version;
         FileTimeToSystemTime(&kept, &utc);
         SystemTimeToTzSpecificLocalTime(NULL, &utc, &v.when);
         AcquireSRWLockExclusive(&g_lock);

@@ -34,6 +34,7 @@ static wchar_t g_note[200], g_right[64], g_line[96];
 /* Getting the game: the download, then its own Setup, which the player clicks through. */
 static enum { CALM, LOADING, CHECKING, INSTALLING } g_getting;
 static download g_wanted;
+static bool g_self;                    /* it is the launcher's own Setup */
 static long long g_here, g_first;      /* bytes: here now, and when this download went on */
 static ULONGLONG g_since;
 
@@ -333,6 +334,16 @@ static void tell(HWND owner, const wchar_t *title, const wchar_t *text, PCWSTR i
 }
 void launcher_tell(HWND owner, const wchar_t *title, const wchar_t *text) { tell(owner, title, text, TD_INFORMATION_ICON); }
 
+bool launcher_ask(HWND owner, const wchar_t *title, const wchar_t *text, const wchar_t *yes)
+{
+    TASKDIALOG_BUTTON button = { 100, yes };
+    TASKDIALOGCONFIG c = { .cbSize = sizeof c, .hwndParent = owner, .dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW | TDF_ALLOW_DIALOG_CANCELLATION, .pszWindowTitle = LAUNCHER_NAME,
+        .pszMainInstruction = title, .pszContent = text, .dwCommonButtons = TDCBF_CANCEL_BUTTON, .cButtons = 1, .pButtons = &button, .nDefaultButton = 100 };
+    int answer = 0;
+    TaskDialogIndirect(&c, &answer, NULL, NULL);
+    return answer == 100;
+}
+
 /* ------------------------------------------------------- windows above this one */
 
 static LRESULT CALLBACK page_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
@@ -450,7 +461,7 @@ static void show_progress(void)
     wchar_t left[160], right[64] = L"";
     ULONGLONG time = GetTickCount64() - g_since;
     wchar_t here[32], all[32];
-    swprintf(left, 160, L"Downloading Gardendless %ls: %ls of %ls MB", g_wanted.version, launcher_number(g_here / 1000000, here), launcher_number(g_wanted.size / 1000000, all));
+    swprintf(left, 160, g_self ? L"Downloading the Launcher %ls: %ls of %ls MB" : L"Downloading Gardendless %ls: %ls of %ls MB", g_wanted.version, launcher_number(g_here / 1000000, here), launcher_number(g_wanted.size / 1000000, all));
     if (time > 4000 && g_here > g_first) {
         long long minutes = (long long)((double)(g_wanted.size - g_here) / ((double)(g_here - g_first) / (double)time) / 60000 + .5);
         if (minutes < 1) wcscpy(right, L"Less Than a Minute Left");
@@ -495,6 +506,7 @@ void launcher_get(const download *d)
         return;
     }
     g_wanted = *d;
+    g_self = false;
     save_keep();
     if (download_is_here(&g_wanted)) { set_getting(INSTALLING); open_setup(); return; }
     g_here = g_first = 0;
@@ -502,6 +514,38 @@ void launcher_get(const download *d)
     if (!download_begin(&g_wanted, g_window, WM_DOWNLOAD)) return;
     show_progress();
     set_getting(LOADING);
+}
+
+bool launcher_is_installed(void)
+{
+    wchar_t path[MAX_PATH + 32];
+    GetModuleFileNameW(NULL, path, MAX_PATH);
+    wcscpy(wcsrchr(path, L'\\'), L"\\unins000.exe");
+    return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+void launcher_update_self(const download *d)
+{
+    if (g_getting != CALM || g_playing) return;
+    if (!launcher_is_installed()) { ShellExecuteW(g_window, NULL, L"https://github.com/VinsmokeSomya/Gardendless-Launcher/releases/latest", NULL, NULL, SW_SHOWNORMAL); return; }
+    g_wanted = *d;
+    g_self = true;
+    g_here = g_first = 0;
+    g_since = 0;
+    if (!download_begin(&g_wanted, g_window, WM_DOWNLOAD)) return;
+    show_progress();
+    set_getting(LOADING);
+}
+
+/* Our own Setup waits until this launcher is gone, replaces it, and opens the new one. */
+static void replace_self(void)
+{
+    wchar_t path[MAX_PATH + 128];
+    download_path(&g_wanted, path);
+    SHELLEXECUTEINFOW e = { .cbSize = sizeof e, .fMask = SEE_MASK_NOASYNC, .lpFile = path, .lpParameters = L"/SILENT /NORESTART /OPENLAUNCHER", .nShow = SW_SHOWNORMAL };
+    if (ShellExecuteExW(&e)) { DestroyWindow(g_window); return; }
+    set_getting(CALM);
+    note(L"The Update Could Not Be Started. Please Try Again.", L"");
 }
 
 static void on_download(int what, LPARAM value)
@@ -515,6 +559,7 @@ static void on_download(int what, LPARAM value)
         if (!g_since) { g_since = GetTickCount64(); g_first = g_here; }
         show_progress();
     } else if (what == DOWNLOAD_CHECKS) { note(L"Checking That the File Is the Makers' Own...", L""); set_getting(CHECKING); }
+    else if (what == DOWNLOAD_READY && g_self) replace_self();
     else if (what == DOWNLOAD_READY) { set_getting(INSTALLING); open_setup(); }
     else {
         wchar_t text[200], more[32];
@@ -672,6 +717,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
     }
     settings_load(&g_settings);
     log_line(LAUNCHER_NAME L" " LAUNCHER_VERSION);
+    CreateMutexW(NULL, FALSE, L"GardendlessLauncherIsOpen");   /* our Setup waits for its end */
     if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return 1;
     INITCOMMONCONTROLSEX common = { sizeof common, ICC_STANDARD_CLASSES | ICC_TAB_CLASSES };
     InitCommonControlsEx(&common);
@@ -702,6 +748,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
+    if (!g_self) download_delete_own();
     CoUninitialize();
     return 0;
 }

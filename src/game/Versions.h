@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Which versions of the game are out, and which one we tested. */
+/* Which versions of the game are out, which one we tested, and whether there is a newer launcher. */
 #pragma once
 #include "Download.h"
 
@@ -7,6 +7,8 @@ typedef struct {
     download stable, beta;      /* the newest of each; an empty version: there is none */
     bool known;
     SYSTEMTIME when;            /* of the last answer, in the player's time */
+    download launcher;          /* the newest launcher, from a file that is signed with our key; an empty version: no answer */
+    wchar_t launcher_notes[300];
 } versions;
 
 /* The one this launcher was tested with. */

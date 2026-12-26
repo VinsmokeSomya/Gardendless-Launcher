@@ -26,6 +26,9 @@ const wchar_t *launcher_number(long long n, wchar_t out[32]);
 
 /* Downloads this version of the game and opens its Setup. */
 void launcher_get(const download *d);
+/* Gets the new launcher's Setup and lets it replace this one. A portable launcher only opens the page. */
+void launcher_update_self(const download *d);
+bool launcher_is_installed(void);
 /* Asks which versions are out. An open Options window hears of the answer too, with OPTIONS_VERSIONS. */
 void launcher_ask_versions(bool now);
 enum { OPTIONS_VERSIONS = WM_APP + 20 };
@@ -33,6 +36,9 @@ enum { OPTIONS_VERSIONS = WM_APP + 20 };
 void launcher_background(HWND child, HDC dc);
 /* A message with OK. */
 void launcher_tell(HWND owner, const wchar_t *title, const wchar_t *text);
+
+/* A question with this answer or Cancel. */
+bool launcher_ask(HWND owner, const wchar_t *title, const wchar_t *text, const wchar_t *yes);
 
 /* The windows above the start screen: one at a time, and the one below waits. The size is at 96 dpi, without the frame. */
 void launcher_register(const wchar_t *kind, WNDPROC proc);
@@ -43,3 +49,5 @@ HWND launcher_page(HWND parent, int x, int y, int w, int h, bool visible);
 
 void options_open(HWND owner);
 void cheats_open(HWND owner);
+/* Asks, and keeps the wish for the next Play. False: nothing was changed. */
+bool cheats_skip_original(HWND owner);

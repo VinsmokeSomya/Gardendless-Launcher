@@ -30,7 +30,7 @@ add_custom_command(OUTPUT "${made}/Launcher.ico"
 add_executable(launcher WIN32
     src/launcher/Launcher.c src/launcher/Options.c src/launcher/Cheats.c src/launcher/PlantGrid.c src/launcher/Updates.c src/launcher/Shapes.c src/launcher/Launcher.rc
     src/game/Settings.c src/game/FindGame.c src/game/StartGame.c src/game/SaveFile.c src/game/Json.c
-    src/game/Download.c src/game/Versions.c "${made}/Launcher.ico")
+    src/game/Download.c src/game/Versions.c src/game/Signature.c "${made}/Launcher.ico")
 set_target_properties(launcher PROPERTIES OUTPUT_NAME "Gardendless Launcher" C_STANDARD 17)
 set_source_files_properties(src/launcher/Launcher.rc PROPERTIES OBJECT_DEPENDS
     "${made}/Launcher.ico;${CMAKE_SOURCE_DIR}/src/look/Look.js;${CMAKE_SOURCE_DIR}/src/look/Save.js;${CMAKE_SOURCE_DIR}/logo/logo.png;${CMAKE_SOURCE_DIR}/src/launcher/Launcher.manifest")

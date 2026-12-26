@@ -1,0 +1,17 @@
+# Contributing
+
+Thanks for helping. Our standards are in [RULEBOOK.md](RULEBOOK.md). If you use an AI agent, point it at [AGENTS.md](AGENTS.md).
+
+## Report a Problem
+
+Open an issue and say what you did, what happened, and what you expected. Name the versions at the lower right of the launcher.
+
+## Change Something
+
+1. For more than a small fix, open an issue first, so that we agree before you do the work.
+2. Make the smallest change that does it. One pull request, one topic.
+3. Run `.\scripts\Check-Repo.ps1` in PowerShell.
+4. Show that it works: a picture, or a log line. Say what you did not test.
+
+By contributing, you agree that your work is under the Apache License 2.0, as its section 5 says. Do not add code that you may not give away under
+that license, and nothing from the game.

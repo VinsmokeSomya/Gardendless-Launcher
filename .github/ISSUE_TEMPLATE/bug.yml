@@ -1,0 +1,17 @@
+name: Something Is Wrong
+description: Tell us what happened.
+labels: [bug]
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: You find them at the lower right of the launcher.
+      placeholder: Launcher 1.0.0 · Gardendless 0.16.31
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What Happened?
+      description: What did you do, what happened, and what did you expect? A picture helps.
+    validations: { required: true }

@@ -1,0 +1,7 @@
+# On a developer's PC only: tools, builds, test copies.
+/build/
+# The game is never in this repository.
+*.exe
+*.dll
+*.asar
+*.7z

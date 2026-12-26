@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Check the Repository
+
+# Names, versions, links, licenses, and that nothing private or of the game got in.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check-Repo
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: .\scripts\Check-Repo.ps1
+        shell: powershell

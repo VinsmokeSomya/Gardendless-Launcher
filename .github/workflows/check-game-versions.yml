@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Game Versions
+
+# Every day at 9:00 in India: is there a new version of PvZ2 Gardendless, stable or beta? If so, it opens one issue.
+# GitHub runs a schedule only from the default branch, and can start it some minutes late.
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Compare with the newest versions
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: .\scripts\release\Check-Game-Versions.ps1 -Issues
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

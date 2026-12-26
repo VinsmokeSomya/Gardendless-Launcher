@@ -25,13 +25,19 @@ add_custom_command(OUTPUT "${made}/Launcher.ico"
     DEPENDS logo/icon.png scripts/build/Make-Icon.ps1 VERBATIM)
 
 add_executable(launcher WIN32
-    src/launcher/Launcher.c src/launcher/Options.c src/launcher/Launcher.rc
-    src/game/Settings.c src/game/FindGame.c src/game/StartGame.c "${made}/Launcher.ico")
+    src/launcher/Launcher.c src/launcher/Options.c src/launcher/Cheats.c src/launcher/PlantGrid.c src/launcher/Launcher.rc
+    src/game/Settings.c src/game/FindGame.c src/game/StartGame.c src/game/SaveFile.c src/game/Json.c "${made}/Launcher.ico")
 set_target_properties(launcher PROPERTIES OUTPUT_NAME "Gardendless Launcher" C_STANDARD 17)
 set_source_files_properties(src/launcher/Launcher.rc PROPERTIES OBJECT_DEPENDS
-    "${made}/Launcher.ico;${CMAKE_SOURCE_DIR}/src/look/Look.js;${CMAKE_SOURCE_DIR}/logo/logo.png;${CMAKE_SOURCE_DIR}/src/launcher/Launcher.manifest")
+    "${made}/Launcher.ico;${CMAKE_SOURCE_DIR}/src/look/Look.js;${CMAKE_SOURCE_DIR}/src/look/Save.js;${CMAKE_SOURCE_DIR}/logo/logo.png;${CMAKE_SOURCE_DIR}/src/launcher/Launcher.manifest")
 target_include_directories(launcher PRIVATE "${made}" logo src/look src/launcher)
 target_compile_definitions(launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00 "LAUNCHER_VERSION=L\"${APP_VERSION}\"" "GAME_TESTED=L\"${GAME_TESTED}\"")
 target_compile_options(launcher PRIVATE $<$<COMPILE_LANGUAGE:C>:-O2 -Wall -Wextra>)
 target_link_options(launcher PRIVATE -municode -static -s)
-target_link_libraries(launcher PRIVATE comctl32 dwmapi uxtheme version windowscodecs ole32 shell32 uuid gdi32 user32 advapi32)
+target_link_libraries(launcher PRIVATE comctl32 comdlg32 crypt32 msimg32 shlwapi dwmapi uxtheme version windowscodecs ole32 shell32 uuid gdi32 user32 advapi32)
+
+enable_testing()
+add_executable(TestJson tests/TestJson.c src/game/Json.c)
+target_compile_options(TestJson PRIVATE -O1 -Wall -Wextra)
+target_link_options(TestJson PRIVATE -static)
+add_test(NAME json COMMAND TestJson)

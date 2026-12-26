@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "StartGame.h"
+#include "Json.h"
 #include "Settings.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -8,7 +9,8 @@
 
 typedef struct {
     wchar_t program[MAX_PATH];
-    char *source;                /* our script, as a JSON text */
+    text_buffer source;          /* our script, as a JSON text */
+    hear_message hear;
     HWND window;
     UINT message;
     HANDLE process, to_game, from_game;
@@ -17,76 +19,56 @@ typedef struct {
     bool page;                   /* the game's page was there and got the script */
 } game;
 
-/* ------------------------------------------------------------- the little JSON we need */
-
-static char *json_text(const char *text)
-{
-    size_t n = strlen(text);
-    char *out = malloc(n * 6 + 3), *p = out;
-    if (!out) return NULL;
-    *p++ = '"';
-    for (const unsigned char *c = (const unsigned char *)text; *c; c++) {
-        if (*c == '"' || *c == '\\') { *p++ = '\\'; *p++ = (char)*c; }
-        else if (*c < 0x20) p += sprintf(p, "\\u%04x", *c);
-        else *p++ = (char)*c;
-    }
-    *p++ = '"';
-    *p = 0;
-    return out;
-}
-
-/* Copies the text behind "name":" that comes first after `from`. Chromium writes its messages without spaces, and these values (ids, kinds,
- * addresses) never hold an escaped quote. */
-static bool value_of(const char *from, const char *name, char *out, size_t size)
-{
-    char key[48];
-    snprintf(key, sizeof key, "\"%s\":\"", name);
-    const char *a = strstr(from, key), *b = a ? strchr(a += strlen(key), '"') : NULL;
-    if (!b || (size_t)(b - a) >= size) return false;
-    memcpy(out, a, (size_t)(b - a));
-    out[b - a] = 0;
-    return true;
-}
-
 /* -------------------------------------------------------------- talking to the game */
 
 static bool send_command(game *g, const char *session, const char *method, const char *values)
 {
-    size_t size = strlen(values) + 256;
-    char *text = malloc(size);
-    if (!text) return false;
-    int n = session ? snprintf(text, size, "{\"id\":%d,\"sessionId\":\"%s\",\"method\":\"%s\",\"params\":%s}", ++g->number, session, method, values)
-                    : snprintf(text, size, "{\"id\":%d,\"method\":\"%s\",\"params\":%s}", ++g->number, method, values);
-    bool ok = n > 0 && (size_t)n < size;
-    for (DWORD done, sent = 0; ok && sent < (DWORD)n + 1; sent += done)   /* the zero at the end belongs to the message */
-        ok = WriteFile(g->to_game, text + sent, (DWORD)n + 1 - sent, &done, NULL) && done;
-    free(text);
+    text_buffer t = { 0 };
+    text_print(&t, "{\"id\":%d,\"method\":\"%s\"", ++g->number, method);
+    if (session) text_print(&t, ",\"sessionId\":\"%s\"", session);
+    text_print(&t, ",\"params\":");
+    text_add(&t, values, strlen(values));
+    text_add(&t, "}", 2);   /* with its zero: that ends a message */
+    bool ok = !t.failed;
+    for (DWORD done, sent = 0; ok && sent < t.length; sent += done) ok = WriteFile(g->to_game, t.data + sent, (DWORD)t.length - sent, &done, NULL) && done;
+    text_free(&t);
     return ok;
 }
 
-/* Each page and worker of the game waits until we let it go on. The pages get our script first; it looks itself which one it is on. */
-static void on_message(game *g, const char *text)
+static void on_message(game *g, const char *text, size_t length)
 {
+    /* Most messages are of no interest, such as what the game writes to its console. */
+    bool told = strstr(text, "\"method\":\"Runtime.bindingCalled\""), page = strstr(text, "\"method\":\"Target.attachedToTarget\"");
     /* A page is empty when it comes, and is sent to its address afterwards. */
     if (!g->page && strstr(text, "\"method\":\"Page.frameNavigated\"") && strstr(text, "renderer/index.html")) {
         g->page = true;
         log_line(L"the game's page is there");
     }
-    if (!strstr(text, "\"method\":\"Target.attachedToTarget\"")) return;
-    char session[80], kind[32];
-    const char *info = strstr(text, "\"targetInfo\":");
-    if (!info || !value_of(text, "sessionId", session, sizeof session) || !value_of(info, "type", kind, sizeof kind)) return;
-    if (!strcmp(kind, "page")) {
-        size_t size = strlen(g->source) + 16;
-        char *values = malloc(size);
-        if (values) {
-            snprintf(values, size, "{\"source\":%s}", g->source);
-            send_command(g, session, "Page.enable", "{}");
-            send_command(g, session, "Page.addScriptToEvaluateOnNewDocument", values);
-            free(values);
-        }
+    if (!told && !page) return;
+    json *m = json_read(text, length);
+    const json *values = json_get(m, "params");
+    if (told && !strcmp(json_string(values, "name"), "tellLauncher")) {
+        const char *message = json_string(values, "payload");
+        g->hear(message, strlen(message));
     }
-    send_command(g, session, "Runtime.runIfWaitingForDebugger", "{}");
+    if (page) {
+        /* Each page and worker of the game waits until we let it go on. The pages get our script first; it looks itself which one it is on.
+         * Runtime.enable is what makes tellLauncher() exist before the first script runs. */
+        const char *session = json_string(values, "sessionId");
+        if (!strcmp(json_string(json_get(values, "targetInfo"), "type"), "page")) {
+            text_buffer script = { 0 };
+            text_print(&script, "{\"source\":");
+            text_add(&script, g->source.data, g->source.length);
+            text_add(&script, "}", 1);
+            send_command(g, session, "Page.enable", "{}");
+            send_command(g, session, "Runtime.enable", "{}");
+            send_command(g, session, "Runtime.addBinding", "{\"name\":\"tellLauncher\"}");
+            if (!script.failed) send_command(g, session, "Page.addScriptToEvaluateOnNewDocument", script.data);
+            text_free(&script);
+        }
+        send_command(g, session, "Runtime.runIfWaitingForDebugger", "{}");
+    }
+    json_free(m);
 }
 
 /* Reads until the game closes its end. */
@@ -106,7 +88,7 @@ static void listen(game *g)
         used += n;
         char *start = buffer, *end;
         while ((end = memchr(start, 0, used - (size_t)(start - buffer)))) {
-            on_message(g, start);
+            on_message(g, start, (size_t)(end - start));
             start = end + 1;
         }
         used -= (size_t)(start - buffer);
@@ -206,21 +188,22 @@ static DWORD WINAPI run(void *p)
         g->to_game = g->from_game = g->process = NULL;
     }
     PostMessageW(g->window, g->message, g->page ? GAME_ENDED : GAME_NOT_STARTED, (LPARAM)code);
-    free(g->source);
+    text_free(&g->source);
     free(g);
     return 0;
 }
 
-bool start_game(const wchar_t *program, const char *script, HWND window, UINT message)
+bool start_game(const wchar_t *program, const char *script, hear_message hear, HWND window, UINT message)
 {
     game *g = calloc(1, sizeof *g);
     if (!g) return false;
     wcsncpy(g->program, program, MAX_PATH - 1);
-    g->source = json_text(script ? script : "");
+    text_quote(&g->source, script);
+    g->hear = hear;
     g->window = window;
     g->message = message;
-    HANDLE thread = g->source ? CreateThread(NULL, 0, run, g, 0, NULL) : NULL;
-    if (!thread) { free(g->source); free(g); return false; }
+    HANDLE thread = g->source.failed ? NULL : CreateThread(NULL, 0, run, g, 0, NULL);
+    if (!thread) { text_free(&g->source); free(g); return false; }
     CloseHandle(thread);
     return true;
 }

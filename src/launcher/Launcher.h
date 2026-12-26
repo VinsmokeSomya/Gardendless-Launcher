@@ -5,7 +5,7 @@
 
 #define LAUNCHER_NAME L"Gardendless Launcher"
 
-enum { IDR_LOGO = 10, IDR_LOOK = 11, IDI_LAUNCHER = 1 };
+enum { IDR_LOGO = 10, IDR_LOOK = 11, IDR_SAVE = 12, IDI_LAUNCHER = 1 };
 
 extern settings g_settings;
 extern wchar_t g_game[MAX_PATH];    /* PvZ2_GE.exe, or "" */
@@ -21,4 +21,15 @@ void launcher_game_text(const wchar_t *program, const wchar_t *version, wchar_t 
 int launcher_scale(HWND h, int v);
 HFONT launcher_font(HWND h, int size, int weight);
 
+/* A message with OK. */
+void launcher_tell(HWND owner, const wchar_t *title, const wchar_t *text);
+
+/* The windows above the start screen: one at a time, and the one below waits. The size is at 96 dpi, without the frame. */
+void launcher_register(const wchar_t *kind, WNDPROC proc);
+void launcher_modal(HWND owner, const wchar_t *kind, const wchar_t *title, int width, int height, int focus);
+void launcher_close_modal(HWND h);
+/* A white page for their tabs. It passes commands on to its window. */
+HWND launcher_page(HWND parent, int x, int y, int w, int h, bool visible);
+
 void options_open(HWND owner);
+void cheats_open(HWND owner);

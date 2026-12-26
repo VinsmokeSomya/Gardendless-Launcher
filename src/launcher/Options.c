@@ -1,14 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* The Options window. Nothing counts before OK. */
+/* The Options window. Nothing counts before OK, except what is done with the saves. */
 #include "Launcher.h"
 #include "../game/FindGame.h"
+#include "../game/SaveFile.h"
 #include <commctrl.h>
+#include <commdlg.h>
 #include <stdio.h>
-#include <uxtheme.h>
+#include <stdlib.h>
 
 enum { WIDTH = 640, HEIGHT = 363 };
-enum { GAME, MODS, ABOUT, PAGES };
-enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK };
+enum { GAME, MODS, SAVES, ABOUT, PAGES };
+enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID };
 
 static HWND g_self, g_page[PAGES];
 static HFONT g_font, g_bold;
@@ -36,21 +38,71 @@ static void show_game(void)
     SetDlgItemTextW(g_page[GAME], ID_VERSION, text);
 }
 
+/* ------------------------------------------------------------------- the saves */
+
+static void say(const wchar_t *text) { SetDlgItemTextW(g_page[SAVES], ID_SAID, text); }
+
+/* The newest first. Their names begin with the date, so the names' order is the order in time. */
+static void fill_saves(void)
+{
+    HWND list = GetDlgItem(g_page[SAVES], ID_LIST);
+    wchar_t path[MAX_PATH + 128], text[64];
+    WIN32_FIND_DATAW f;
+    game_data *data = data_load();
+    swprintf(path, ARRAYSIZE(path), L"%ls*.json", old_saves_folder());
+    HANDLE h = FindFirstFileW(path, &f);
+    for (BOOL more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &f)) {
+        swprintf(path, ARRAYSIZE(path), L"%ls%ls", old_saves_folder(), f.cFileName);
+        if (!save_describe(data, path, text, 64)) continue;
+        int at = 0, n = ListView_GetItemCount(list);
+        for (wchar_t other[MAX_PATH]; at < n; at++) { ListView_GetItemText(list, at, 0, other, MAX_PATH); if (wcscmp(f.cFileName, other) > 0) break; }
+        *wcsrchr(f.cFileName, L'.') = 0;
+        ListView_InsertItem(list, (&(LVITEMW){ .mask = LVIF_TEXT, .iItem = at, .pszText = f.cFileName }));
+        ListView_SetItemText(list, at, 1, text);
+    }
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    data_free(data);
+    EnableWindow(GetDlgItem(g_page[SAVES], ID_BACK), FALSE);
+}
+
+static bool ask_file(bool save, wchar_t file[MAX_PATH])
+{
+    OPENFILENAMEW o = { .lStructSize = sizeof o, .hwndOwner = g_self, .lpstrFilter = L"Gardendless Save (*.json)\0*.json\0", .lpstrFile = file, .nMaxFile = MAX_PATH, .lpstrDefExt = L"json",
+        .Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST) };
+    return save ? GetSaveFileNameW(&o) : GetOpenFileNameW(&o);
+}
+
+static void saves_command(int id)
+{
+    wchar_t file[MAX_PATH] = L"";
+    if (id == ID_BACK) {
+        HWND list = GetDlgItem(g_page[SAVES], ID_LIST);
+        int i = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+        wchar_t name[128];
+        if (i < 0) return;
+        ListView_GetItemText(list, i, 0, name, 128);
+        swprintf(file, MAX_PATH, L"%ls%ls.json", old_saves_folder(), name);
+        say(save_bring_back(file) ? L"It Comes Back with the Next Play" : L"This File Could Not Be Read");
+    } else if (id == ID_IMPORT) {
+        if (ask_file(false, file)) say(save_bring_back(file) ? L"It Comes with the Next Play" : L"This Is No Gardendless Save");
+    } else {
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        swprintf(file, MAX_PATH, L"Gardendless Save %04d-%02d-%02d.json", t.wYear, t.wMonth, t.wDay);
+        if (ask_file(true, file)) say(save_export(file) ? L"Exported" : L"Not Exported. Press Play Once First");
+    }
+}
+
 static void build(void)
 {
-    static const wchar_t *const names[PAGES] = { L"Game", L"Cheats and Mods", L"About" };
+    static const wchar_t *const names[PAGES] = { L"Game", L"Cheats and Mods", L"Saves", L"About" };
     g_font = launcher_font(g_self, 12, FW_NORMAL);
     g_bold = launcher_font(g_self, 12, FW_SEMIBOLD);
     HWND tabs = add(g_self, WC_TABCONTROLW, L"", WS_TABSTOP, 12, 10, WIDTH - 24, HEIGHT - 62, ID_TABS);
     for (int i = 0; i < PAGES; i++) SendMessageW(tabs, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&(TCITEMW){ .mask = TCIF_TEXT, .pszText = (wchar_t *)names[i] });
     RECT r = { 0, 0, S(WIDTH - 24), S(HEIGHT - 62) };
     SendMessageW(tabs, TCM_ADJUSTRECT, FALSE, (LPARAM)&r);
-    for (int i = 0; i < PAGES; i++) {
-        g_page[i] = CreateWindowExW(WS_EX_CONTROLPARENT, L"GardendlessPage", L"", WS_CHILD | (i ? 0 : WS_VISIBLE), r.left + S(12), r.top + S(10), r.right - r.left, r.bottom - r.top, g_self, NULL,
-                                    GetModuleHandleW(NULL), NULL);
-        SetWindowPos(g_page[i], HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        EnableThemeDialogTexture(g_page[i], ETDT_ENABLETAB);
-    }
+    for (int i = 0; i < PAGES; i++) g_page[i] = launcher_page(g_self, r.left + S(12), r.top + S(10), r.right - r.left, r.bottom - r.top, !i);
 
     HWND p = g_page[GAME];
     add(p, L"STATIC", L"Game Folder", 0, 14, 18, 80, 20, -1);
@@ -60,10 +112,27 @@ static void build(void)
     add(p, L"STATIC", L"", 0, 100, 52, 490, 20, ID_VERSION);
 
     p = g_page[MODS];
-    SendMessageW(add(p, L"STATIC", L"Mods", 0, 14, 14, 400, 20, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
-    add(p, L"BUTTON", L"&Our New Look", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 38, 300, 20, ID_LOOK);
-    add(p, L"STATIC", L"The New Settings Page, the Scroll Bar, the \"i\" Button and the Power Button.", 0, 31, 60, 560, 20, -1);
+    SendMessageW(add(p, L"STATIC", L"Cheats", 0, 14, 14, 270, 20, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
+    add(p, L"STATIC", L"Win Levels, Open Worlds, and Unlock Plants. Set Your Coins and Gems.", 0, 14, 38, 270, 36, -1);
+    add(p, L"BUTTON", L"Open &Cheat Window...", WS_TABSTOP, 14, 78, 152, 28, ID_CHEATS);
+    add(p, L"STATIC", L"Your Cheats Count from the Next Play. A Copy of Your Save Is Kept First.", 0, 14, 116, 270, 40, -1);
+    add(p, L"STATIC", L"", SS_ETCHEDVERT, 298, 14, 2, 230, -1);
+    SendMessageW(add(p, L"STATIC", L"Mods", 0, 314, 14, 270, 20, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
+    add(p, L"BUTTON", L"Our &New Look", BS_AUTOCHECKBOX | WS_TABSTOP, 314, 38, 270, 20, ID_LOOK);
+    add(p, L"STATIC", L"The New Settings Page, the Scroll Bar, the \"i\" Button and the Power Button.", 0, 331, 60, 255, 40, -1);
     CheckDlgButton(p, ID_LOOK, g_settings.look);
+
+    p = g_page[SAVES];
+    add(p, L"STATIC", L"Before Every Change, the Launcher Keeps a Copy of Your Save. Here You Can Bring One Back.", 0, 14, 12, 570, 20, -1);
+    HWND list = add(p, WC_LISTVIEWW, L"", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 14, 36, 578, 176, ID_LIST);
+    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    ListView_InsertColumn(list, 0, (&(LVCOLUMNW){ .mask = LVCF_WIDTH, .cx = S(300) }));
+    ListView_InsertColumn(list, 1, (&(LVCOLUMNW){ .mask = LVCF_WIDTH | LVCF_FMT, .fmt = LVCFMT_RIGHT, .cx = S(250) }));
+    add(p, L"BUTTON", L"&Bring This One Back", WS_TABSTOP, 14, 220, 134, 26, ID_BACK);
+    add(p, L"BUTTON", L"&Export...", WS_TABSTOP, 156, 220, 78, 26, ID_EXPORT);
+    add(p, L"BUTTON", L"&Import...", WS_TABSTOP, 242, 220, 78, 26, ID_IMPORT);
+    add(p, L"STATIC", L"", SS_NOPREFIX | SS_CENTERIMAGE, 330, 220, 262, 26, ID_SAID);
+    fill_saves();
 
     p = g_page[ABOUT];
     SendMessageW(add(p, L"STATIC", LAUNCHER_NAME L" " LAUNCHER_VERSION, 0, 14, 14, 560, 20, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
@@ -83,10 +152,13 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         if (((NMHDR *)lp)->idFrom == ID_TABS && ((NMHDR *)lp)->code == TCN_SELCHANGE) {
             int page = (int)SendMessageW(((NMHDR *)lp)->hwndFrom, TCM_GETCURSEL, 0, 0);
             for (int i = 0; i < PAGES; i++) ShowWindow(g_page[i], i == page ? SW_SHOW : SW_HIDE);
-        }
+        } else if (((NMHDR *)lp)->idFrom == ID_LIST && ((NMHDR *)lp)->code == LVN_ITEMCHANGED)
+            EnableWindow(GetDlgItem(g_page[SAVES], ID_BACK), ListView_GetSelectedCount(((NMHDR *)lp)->hwndFrom) > 0);
         return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case ID_CHEATS: cheats_open(h); return 0;
+        case ID_BACK: case ID_EXPORT: case ID_IMPORT: saves_command(LOWORD(wp)); return 0;
         case ID_BROWSE: {
             wchar_t program[MAX_PATH];
             if (launcher_choose_game(h, program)) { wcscpy(g_chosen, program); g_picked = true; show_game(); }
@@ -101,10 +173,7 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         case IDCANCEL: SendMessageW(h, WM_CLOSE, 0, 0); return 0;
         default: return 0;
         }
-    case WM_CLOSE:
-        EnableWindow(GetWindow(h, GW_OWNER), TRUE);   /* before this window goes, or another program gets the keyboard */
-        DestroyWindow(h);
-        return 0;
+    case WM_CLOSE: launcher_close_modal(h); return 0;
     case WM_DESTROY:
         DeleteObject(g_font);
         DeleteObject(g_bold);
@@ -114,44 +183,11 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     }
 }
 
-static LRESULT CALLBACK page_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
-{
-    if (message == WM_COMMAND) return SendMessageW(GetParent(h), message, wp, lp);
-    if (message == WM_CTLCOLORSTATIC) { SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_WINDOW); }
-    return DefWindowProcW(h, message, wp, lp);
-}
-
 void options_open(HWND owner)
 {
     static bool registered;
-    HINSTANCE self = GetModuleHandleW(NULL);
-    if (!registered) {
-        WNDCLASSEXW type = { .cbSize = sizeof type, .lpfnWndProc = options_proc, .hInstance = self, .hCursor = LoadCursorW(NULL, IDC_ARROW), .hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1),
-            .lpszClassName = L"GardendlessOptions", .hIcon = LoadIconW(self, MAKEINTRESOURCEW(IDI_LAUNCHER)) };
-        RegisterClassExW(&type);
-        type.lpfnWndProc = page_proc;
-        type.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-        type.lpszClassName = L"GardendlessPage";
-        RegisterClassExW(&type);
-        registered = true;
-    }
+    if (!registered) { launcher_register(L"GardendlessOptions", options_proc); registered = true; }
     wcscpy(g_chosen, g_game);
     g_picked = false;
-    RECT o, r = { 0, 0, launcher_scale(owner, WIDTH), launcher_scale(owner, HEIGHT) };
-    AdjustWindowRectExForDpi(&r, WS_CAPTION | WS_SYSMENU, FALSE, 0, GetDpiForWindow(owner));
-    GetWindowRect(owner, &o);
-    int w = r.right - r.left, h = r.bottom - r.top;
-    HWND window = CreateWindowExW(0, L"GardendlessOptions", L"Options - " LAUNCHER_NAME, WS_CAPTION | WS_SYSMENU | WS_POPUP, (o.left + o.right - w) / 2, (o.top + o.bottom - h) / 2, w, h, owner, NULL, self, NULL);
-    if (!window) return;
-    EnableWindow(owner, FALSE);
-    ShowWindow(window, SW_SHOW);
-    SetFocus(GetDlgItem(window, IDOK));
-    MSG m;
-    while (IsWindow(window) && GetMessageW(&m, NULL, 0, 0) > 0) {
-        if (IsDialogMessageW(window, &m)) continue;
-        TranslateMessage(&m);
-        DispatchMessageW(&m);
-    }
-    EnableWindow(owner, TRUE);
-    SetForegroundWindow(owner);
+    launcher_modal(owner, L"GardendlessOptions", L"Options - " LAUNCHER_NAME, WIDTH, HEIGHT, IDOK);
 }

@@ -28,6 +28,10 @@ Launcher ── starts ──> PvZ2_GE.exe --remote-debugging-pipe
 | `src/game/FindGame.c` | Finds the game: the player's choice, Windows' list of programs, the usual folder |
 | `src/game/StartGame.c` | Starts it, hands the script over, and waits for its end. A start that fails is tried once more |
 | `src/game/Settings.c` | `settings.ini` and `launcher.log`, in `%APPDATA%\Gardendless Launcher`, or in `Data` beside a portable launcher |
+| `src/launcher/Cheats.c`, `PlantGrid.c` | The cheat window, and its list of plants with pictures |
+| `src/game/SaveFile.c` | What the launcher knows about the save, the wishes, and the old copies |
+| `src/game/Json.c` | A small reader for JSON |
+| `src/look/Save.js` | Runs before the game's own code: grants the wishes, and sends the save, the worlds, the plants and their pictures |
 | `src/look/Look.js` | The look. The switches follow the color that the game gives each setting's row |
 
 ## The Save
@@ -35,6 +39,10 @@ Launcher ── starts ──> PvZ2_GE.exe --remote-debugging-pipe
 The game keeps its save in the browser's storage, as readable text under the name `PvZ2_PlayerProperties`: a list of players with coins, gems, levels,
 plants and worlds. It has no checksum.
 
-- The launcher keeps a copy of it each time the game runs. That copy is what the cheat window shows.
+- `Save.js` sends it to the launcher whenever it has changed. That copy, `Save.json`, is what the cheat window shows.
+- The first time a version of the game runs, `Save.js` also sends its worlds, levels, plants and pictures (`Game.json`). That takes about ten seconds on the
+  title and disturbs nothing. So a new version of the game brings its own plants, and we ship none of its pictures.
 - A cheat is remembered as a wish, such as "Ancient Egypt up to level 12". At the next Play, our code puts it into the save before the game reads it.
-- The game writes to the disk a few seconds after a change. "Saved" is only said when it is really there.
+- Before that, the old save goes into `Old Saves`, in the format of the game's own Export.
+- The game writes to the disk a few seconds after a change. So the launcher keeps the wish for ten seconds more. Each wish has a number, and the save
+  remembers the last one, so none is granted twice.

@@ -11,6 +11,7 @@ enum {
     GAME_NOT_STARTED   /* it could not be started, or ended before its page was there; lParam is Windows' error or the exit code */
 };
 
-/* Starts it on a thread of its own, which lives as long as the game does. `script` is UTF-8 and is copied; NULL starts the plain game.
- * The game ends when this process ends: only we hold the other end of its pipe. */
-bool start_game(const wchar_t *program, const char *script, HWND window, UINT message);
+/* Starts it on a thread of its own, which lives as long as the game does. `script` is UTF-8 and is copied. What it gives to tellLauncher() comes
+ * to `hear`, on that thread and sometimes twice. The game ends when this process ends: only we hold the other end of its pipe. */
+typedef void (*hear_message)(const char *message, size_t length);
+bool start_game(const wchar_t *program, const char *script, hear_message hear, HWND window, UINT message);

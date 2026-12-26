@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The player's save, as far as the launcher knows it, and what the player wishes to change (docs/Architecture.md, "The Save").
+ *
+ * In our folder:  Game.json    worlds, plants and pictures of the installed version, read by Save.js at its first start
+ *                 Save.json    the newest copy of the save, from the last time the game ran
+ *                 Wishes.json  what the next Play puts into the save
+ *                 Old Saves\   a copy from before each change, in the format of the game's own Export */
+#pragma once
+#include "Json.h"
+#include <windows.h>
+
+enum { MOST_WORLDS = 40, MOST_PLANTS = 512, MOST_GAINS = 24 };
+
+typedef struct { int plant, level; } gain;   /* a plant's place in `plant`, and the main level after which it comes; 0: behind an extra level */
+typedef struct {
+    int id;
+    wchar_t name[48];
+    bool always;                             /* open from the start, as Ancient Egypt */
+    int levels, plants, upgrades;
+    gain plant[MOST_GAINS];
+    int upgrade[MOST_GAINS];                 /* the main level after which each comes */
+    const json *source;
+} game_world;
+typedef struct {
+    char code[48];
+    wchar_t name[64];
+    bool start, by_world;                    /* the player always has it; a world gives it */
+} game_plant;
+typedef struct {
+    char *text;
+    json *root;
+    int worlds, plants;
+    game_world world[MOST_WORLDS];
+    game_plant plant[MOST_PLANTS];
+} game_data;
+
+typedef struct {
+    int level[MOST_WORLDS];                  /* the main levels won without a gap, or -1 for a locked world */
+    bool plant[MOST_PLANTS];
+    long long coins, gems;
+} progress;
+
+/* NULL until the game has run once with this version. */
+game_data *data_load(void);
+void data_free(game_data *d);
+/* The pictures of all plants: a PNG, 16 in a row, 56 by 48 each. The caller frees it. */
+BYTE *data_pictures(const game_data *d, DWORD *size);
+
+/* Changes a world to so many levels won, with its plants: what comes on the way is unlocked, what comes later is not. */
+void progress_set_world(const game_data *d, progress *p, int world, int level);
+
+/* What the player has, and what it becomes at the next Play: the same when nothing is wished. False: no copy of the save yet. */
+bool save_load(const game_data *d, progress *now, progress *then);
+/* Keeps the difference as the wish for the next Play. No difference takes the wish away. */
+bool wish_save(const game_data *d, const progress *now, const progress *then);
+/* Takes everything back that has not been played yet. False: there was nothing. */
+bool wish_forget(void);
+
+/* An old copy, or a file that the game exported, for the next Play. False: it is no save. */
+bool save_bring_back(const wchar_t *file);
+/* Writes the newest copy in the format of the game's Export. */
+bool save_export(const wchar_t *file);
+/* "12 Levels Won, 8 Plants". False: it is no save. */
+bool save_describe(const game_data *d, const wchar_t *file, wchar_t *text, int size);
+/* The folder of the old copies, with a \ at its end. */
+const wchar_t *old_saves_folder(void);
+
+/* The two lines above Save.js. */
+void save_script_head(text_buffer *script, const wchar_t *version);
+/* A message from Save.js. It comes on the game's thread, while the launcher's windows are hidden. */
+void save_hear(const char *message, size_t length, const wchar_t *version);

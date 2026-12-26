@@ -2,6 +2,8 @@
 /* The start screen: the logo on black, Play, Options and Quit. It hides while the game runs and ends with it. */
 #include "Launcher.h"
 #include "../game/FindGame.h"
+#include "../game/Json.h"
+#include "../game/SaveFile.h"
 #include "../game/StartGame.h"
 #include <commctrl.h>
 #include <dwmapi.h>
@@ -258,14 +260,72 @@ void launcher_refresh(void)
     InvalidateRect(g_window, NULL, FALSE);
 }
 
-static int tell(HWND owner, const wchar_t *title, const wchar_t *text, PCWSTR icon)
+static void tell(HWND owner, const wchar_t *title, const wchar_t *text, PCWSTR icon)
 {
     TASKDIALOGCONFIG c = { .cbSize = sizeof c, .hwndParent = owner, .dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW | TDF_ALLOW_DIALOG_CANCELLATION,
         .pszWindowTitle = LAUNCHER_NAME, .pszMainInstruction = title, .pszContent = text, .pszMainIcon = icon, .dwCommonButtons = TDCBF_OK_BUTTON };
-    int button = 0;
-    TaskDialogIndirect(&c, &button, NULL, NULL);
-    return button;
+    TaskDialogIndirect(&c, NULL, NULL, NULL);
 }
+void launcher_tell(HWND owner, const wchar_t *title, const wchar_t *text) { tell(owner, title, text, TD_INFORMATION_ICON); }
+
+/* ------------------------------------------------------- windows above this one */
+
+static LRESULT CALLBACK page_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
+{
+    if (message == WM_COMMAND || message == WM_HSCROLL || message == WM_NOTIFY || message == WM_MOUSEWHEEL) return SendMessageW(GetParent(h), message, wp, lp);
+    if (message == WM_CTLCOLORSTATIC) { SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_WINDOW); }
+    return DefWindowProcW(h, message, wp, lp);
+}
+
+static void register_class(const wchar_t *kind, WNDPROC proc, int color)
+{
+    WNDCLASSEXW c = { .cbSize = sizeof c, .lpfnWndProc = proc, .hInstance = GetModuleHandleW(NULL), .hCursor = LoadCursorW(NULL, IDC_ARROW), .hbrBackground = (HBRUSH)(INT_PTR)(color + 1),
+        .lpszClassName = kind, .hIcon = LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDI_LAUNCHER)) };
+    RegisterClassExW(&c);
+}
+void launcher_register(const wchar_t *kind, WNDPROC proc) { register_class(kind, proc, COLOR_BTNFACE); }
+
+HWND launcher_page(HWND parent, int x, int y, int w, int h, bool visible)
+{
+    static bool registered;
+    if (!registered) { register_class(L"GardendlessPage", page_proc, COLOR_WINDOW); registered = true; }
+    HWND page = CreateWindowExW(WS_EX_CONTROLPARENT, L"GardendlessPage", L"", WS_CHILD | WS_CLIPCHILDREN | (visible ? WS_VISIBLE : 0), x, y, w, h, parent, NULL, GetModuleHandleW(NULL), NULL);
+    SetWindowPos(page, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    return page;
+}
+
+void launcher_modal(HWND owner, const wchar_t *kind, const wchar_t *title, int width, int height, int focus)
+{
+    RECT o, r = { 0, 0, launcher_scale(owner, width), launcher_scale(owner, height) };
+    AdjustWindowRectExForDpi(&r, WS_CAPTION | WS_SYSMENU, FALSE, 0, GetDpiForWindow(owner));
+    GetWindowRect(owner, &o);
+    MONITORINFO screen = { .cbSize = sizeof screen };
+    GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST), &screen);
+    int w = r.right - r.left, h = r.bottom - r.top;
+    int x = max(screen.rcWork.left, min((o.left + o.right - w) / 2, screen.rcWork.right - w)), y = max(screen.rcWork.top, min((o.top + o.bottom - h) / 2, screen.rcWork.bottom - h));
+    HWND window = CreateWindowExW(0, kind, title, WS_CAPTION | WS_SYSMENU | WS_POPUP | WS_CLIPCHILDREN, x, y, w, h, owner, NULL, GetModuleHandleW(NULL), NULL);
+    if (!window) return;
+    EnableWindow(owner, FALSE);
+    ShowWindow(window, SW_SHOW);
+    SetFocus(GetDlgItem(window, focus));
+    MSG m;
+    while (IsWindow(window) && GetMessageW(&m, NULL, 0, 0) > 0) {
+        if (IsDialogMessageW(window, &m)) continue;
+        TranslateMessage(&m);
+        DispatchMessageW(&m);
+    }
+    EnableWindow(owner, TRUE);
+}
+
+void launcher_close_modal(HWND h)
+{
+    HWND owner = GetWindow(h, GW_OWNER);
+    EnableWindow(owner, TRUE);   /* before this window goes, or another program gets the keyboard */
+    SetActiveWindow(owner);
+    DestroyWindow(h);
+}
+
+/* ------------------------------------------------------------- finding the game */
 
 bool launcher_choose_game(HWND owner, wchar_t program[MAX_PATH])
 {
@@ -287,15 +347,15 @@ bool launcher_choose_game(HWND owner, wchar_t program[MAX_PATH])
     return found;
 }
 
-/* Our script, from our own resources. */
-static char *load_look(void)
+/* A script from our own resources. */
+static void add_script(text_buffer *to, int id)
 {
-    HRSRC found = FindResourceW(NULL, MAKEINTRESOURCEW(IDR_LOOK), RT_RCDATA);
-    DWORD size = found ? SizeofResource(NULL, found) : 0;
-    char *text = size ? malloc(size + 1) : NULL;
-    if (text) { memcpy(text, LockResource(LoadResource(NULL, found)), size); text[size] = 0; }
-    return text;
+    HRSRC found = FindResourceW(NULL, MAKEINTRESOURCEW(id), RT_RCDATA);
+    if (found) text_add(to, LockResource(LoadResource(NULL, found)), SizeofResource(NULL, found));
+    text_add(to, "\n", 1);
 }
+
+static void hear(const char *message, size_t length) { save_hear(message, length, g_version); }
 
 static void play(void)
 {
@@ -303,12 +363,15 @@ static void play(void)
     if (!is_game(g_game)) { launcher_refresh(); if (!*g_game) return; }
     if (game_runs(g_game)) {
         ShowWindow(g_window, SW_SHOW);
-        tell(g_window, L"The Game Is Already Open", L"Close It First. Then Press Play, So That It Starts with Our Look.", TD_INFORMATION_ICON);
+        launcher_tell(g_window, L"The Game Is Already Open", L"Close It First. Then Press Play, So That It Starts with Our Look and Your Cheats.");
         return;
     }
-    char *look = g_settings.look ? load_look() : NULL;
-    g_playing = start_game(g_game, look, g_window, WM_GAME);
-    free(look);
+    text_buffer script = { 0 };
+    save_script_head(&script, g_version);
+    add_script(&script, IDR_SAVE);
+    if (g_settings.look) add_script(&script, IDR_LOOK);
+    g_playing = !script.failed && start_game(g_game, script.data, hear, g_window, WM_GAME);
+    text_free(&script);
     if (g_playing) { SetWindowTextW(GetDlgItem(g_window, ID_PLAY), L"Starting..."); place_buttons(); }
     EnableWindow(GetDlgItem(g_window, ID_PLAY), !g_playing);
 }

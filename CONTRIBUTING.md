@@ -14,6 +14,7 @@ You need Windows 10 or 11 and [MSYS2](https://www.msys2.org) with the packages `
 $env:Path = "C:\msys64\clang64\bin;$env:Path"   # the compiler, for this window
 cmake --preset x64
 cmake --build --preset x64
+ctest --test-dir build\x64
 ```
 
 The program is then `build\x64\Gardendless Launcher.exe`. For a test, give it and the game folders of their own, so that your save stays as it is:

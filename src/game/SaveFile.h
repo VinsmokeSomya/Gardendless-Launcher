@@ -58,6 +58,8 @@ bool wish_forget(void);
 
 /* An old copy, or a file that the game exported, for the next Play. False: it is no save. */
 bool save_bring_back(const wchar_t *file);
+/* Puts the newest copy into the old ones, before a change of the game. */
+void save_keep(void);
 /* Writes the newest copy in the format of the game's Export. */
 bool save_export(const wchar_t *file);
 /* "12 Levels Won, 8 Plants". False: it is no save. */

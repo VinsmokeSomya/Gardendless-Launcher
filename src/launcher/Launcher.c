@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* The start screen: the logo on black, Play, Options and Quit. It hides while the game runs and ends with it. */
+/* The start screen: the logo on black, Play, Options and Quit. It gets the game when there is none, hides while the game runs, and ends with it. */
 #include "Launcher.h"
+#include "Shapes.h"
+#include "Updates.h"
 #include "../game/FindGame.h"
 #include "../game/Json.h"
 #include "../game/SaveFile.h"
@@ -8,6 +10,7 @@
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <math.h>
+#include <shellapi.h>
 #include <stdlib.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -15,8 +18,8 @@
 #include <wincodec.h>
 #include <windowsx.h>
 
-enum { WIDTH = 800, HEIGHT = 450, WM_GAME = WM_APP + 1 };   /* at 96 dpi, as all sizes here */
-enum { ID_FIRST = 100, ID_PLAY = 100, ID_DOWNLOAD, ID_CHOOSE, ID_OPTIONS, ID_QUIT, ID_LAST = ID_QUIT, ID_SHOW = 120 };
+enum { WIDTH = 800, HEIGHT = 450, WM_GAME = WM_APP + 1, WM_DOWNLOAD, WM_SETUP, WM_VERSIONS };   /* at 96 dpi, as all sizes here */
+enum { ID_FIRST = 100, ID_PLAY = 100, ID_WAIT, ID_DOWNLOAD, ID_CANCEL, ID_SETUP, ID_CHOOSE, ID_OPTIONS, ID_QUIT, ID_LAST = ID_QUIT, ID_SHOW = 120, ID_UPDATES };
 
 settings g_settings;
 wchar_t g_game[MAX_PATH], g_version[24];
@@ -26,10 +29,29 @@ static HBITMAP g_picture;        /* the whole background at the window's size */
 static HFONT g_menu_font, g_small_font;
 static HWND g_hot;               /* the button under the mouse */
 static bool g_playing;
-static wchar_t g_note[200], g_line[96];
+static wchar_t g_note[200], g_right[64], g_line[96];
+
+/* Getting the game: the download, then its own Setup, which the player clicks through. */
+static enum { CALM, LOADING, CHECKING, INSTALLING } g_getting;
+static download g_wanted;
+static long long g_here, g_first;      /* bytes: here now, and when this download went on */
+static ULONGLONG g_since;
 
 int launcher_scale(HWND h, int v) { return MulDiv(v, (int)GetDpiForWindow(h), 96); }
 static int S(int v) { return launcher_scale(g_window, v); }
+
+const wchar_t *launcher_number(long long n, wchar_t out[32])
+{
+    wchar_t plain[32];
+    int length = swprintf(plain, 32, L"%lld", n < 0 ? -n : n), k = 0;
+    if (n < 0) out[k++] = L'-';
+    for (int i = 0; i < length; i++) {
+        if (i && (length - i) % 3 == 0) out[k++] = L',';
+        out[k++] = plain[i];
+    }
+    out[k] = 0;
+    return out;
+}
 
 HFONT launcher_font(HWND h, int size, int weight)
 {
@@ -115,6 +137,15 @@ static void paint_background(HDC dc, const RECT *r, int x, int y)
     DeleteDC(from);
 }
 
+void launcher_background(HWND child, HDC dc)
+{
+    RECT place, r;
+    GetWindowRect(child, &place);
+    MapWindowPoints(NULL, g_window, (POINT *)&place, 2);
+    GetClientRect(child, &r);
+    paint_background(dc, &r, place.left, place.top);
+}
+
 static void paint(HDC dc)
 {
     RECT all = { 0, 0, S(WIDTH), S(HEIGHT) };
@@ -122,8 +153,19 @@ static void paint(HDC dc)
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, RGB(235, 235, 235));
     HGDIOBJ old = SelectObject(dc, g_small_font);
-    RECT r = { S(28), S(276), S(WIDTH - 28), S(312) };
+    RECT r = { S(28), S(270), S(WIDTH - 28), S(298) };
     DrawTextW(dc, g_note, -1, &r, DT_LEFT | DT_BOTTOM | DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(dc, g_right, -1, &r, DT_RIGHT | DT_BOTTOM | DT_SINGLELINE | DT_NOPREFIX);
+    if (g_getting != CALM) {
+        int part = g_getting == LOADING && g_wanted.size ? (int)(g_here * 1000 / g_wanted.size) : 1000;
+        RECT bar = { S(28), S(303), S(WIDTH - 28), S(308) };
+        HBRUSH empty = CreateSolidBrush(RGB(58, 52, 46)), full = CreateSolidBrush(RGB(255, 167, 38));
+        FillRect(dc, &bar, empty);
+        bar.right = bar.left + MulDiv(bar.right - bar.left, part, 1000);
+        FillRect(dc, &bar, full);
+        DeleteObject(empty);
+        DeleteObject(full);
+    }
     r = (RECT){ S(300), S(418), S(WIDTH - 14), S(438) };
     DrawTextW(dc, g_line, -1, &r, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(dc, old);
@@ -141,26 +183,31 @@ static void draw_button(const DRAWITEMSTRUCT *d)
     paint_background(d->hDC, &r, place.left, place.top);
     GetWindowTextW(d->hwndItem, text, 96);
     SetBkMode(d->hDC, TRANSPARENT);
+    if (d->CtlID == ID_UPDATES) {   /* a circle with an arrow down, and a dot when there is something to read */
+        float u = (float)S(100) / 100, x = (float)r.right / 2, y = (float)r.bottom / 2;
+        COLORREF color = d->hwndItem == g_hot ? RGB(255, 220, 160) : RGB(255, 194, 103);
+        shape_ring(d->hDC, x, y, 8 * u, 1.4f * u, color);
+        shape_line(d->hDC, x, y - 3.6f * u, x, y + 3.6f * u, 1.4f * u, color);
+        shape_line(d->hDC, x - 3 * u, y + .7f * u, x, y + 3.7f * u, 1.4f * u, color);
+        shape_line(d->hDC, x + 3 * u, y + .7f * u, x, y + 3.7f * u, 1.4f * u, color);
+        if (updates_has_news()) {
+            shape_disc(d->hDC, x + 6.6f * u, y - 6.2f * u, 5.2f * u, RGB(4, 3, 2));   /* a small gap between the dot and the circle */
+            shape_disc(d->hDC, x + 6.6f * u, y - 6.2f * u, 3.9f * u, RGB(255, 155, 38));
+        }
+        if ((d->itemState & ODS_FOCUS) && !(d->itemState & ODS_NOFOCUSRECT)) DrawFocusRect(d->hDC, &r);
+        return;
+    }
     SetTextColor(d->hDC, off ? RGB(130, 125, 120) : d->hwndItem == g_hot && d->CtlID != ID_SHOW ? RGB(255, 179, 71) : RGB(255, 255, 255));
     HGDIOBJ old = SelectObject(d->hDC, d->CtlID == ID_SHOW ? g_small_font : g_menu_font);
     if (d->CtlID == ID_SHOW) {
         int size = S(13), top = (r.bottom - size) / 2;
         RECT box = { S(3), top, S(3) + size, top + size };
-        HBRUSH fill = CreateSolidBrush(g_settings.show_launcher ? RGB(255, 167, 38) : RGB(30, 24, 18));
-        HPEN line = CreatePen(PS_SOLID, 1, RGB(255, 167, 38)), tick = CreatePen(PS_SOLID, max(1, S(2)), RGB(40, 24, 0));
-        HGDIOBJ old_brush = SelectObject(d->hDC, fill), old_pen = SelectObject(d->hDC, line);
-        RoundRect(d->hDC, box.left, box.top, box.right, box.bottom, S(3), S(3));
+        float u = (float)size / 13, x = (float)box.left, y = (float)box.top;
+        shape_box(d->hDC, &box, 3 * u, 1.2f * u, g_settings.show_launcher ? RGB(255, 167, 38) : RGB(30, 24, 18), RGB(255, 167, 38));
         if (g_settings.show_launcher) {
-            SelectObject(d->hDC, tick);
-            MoveToEx(d->hDC, box.left + size * 3 / 13, box.top + size * 6 / 13, NULL);
-            LineTo(d->hDC, box.left + size * 5 / 13, box.top + size * 9 / 13);
-            LineTo(d->hDC, box.left + size * 10 / 13, box.top + size * 3 / 13);
+            shape_line(d->hDC, x + 3.3f * u, y + 6.8f * u, x + 5.6f * u, y + 9.1f * u, 1.7f * u, RGB(40, 24, 0));
+            shape_line(d->hDC, x + 5.6f * u, y + 9.1f * u, x + 9.9f * u, y + 4.1f * u, 1.7f * u, RGB(40, 24, 0));
         }
-        SelectObject(d->hDC, old_brush);
-        SelectObject(d->hDC, old_pen);
-        DeleteObject(fill);
-        DeleteObject(line);
-        DeleteObject(tick);
         r.left = box.right + S(6);
     } else r.left += S(3);
     DrawTextW(d->hDC, text, -1, &r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | (keys ? 0 : DT_HIDEPREFIX));
@@ -196,7 +243,7 @@ static LRESULT CALLBACK button_proc(HWND h, UINT message, WPARAM wp, LPARAM lp, 
 
 static HWND add_button(const wchar_t *text, int id)
 {
-    HWND h = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 10, 10, g_window, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
+    HWND h = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS | BS_OWNERDRAW, 0, 0, 10, 10, g_window, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
     SetWindowSubclass(h, button_proc, 1, 0);
     return h;
 }
@@ -204,10 +251,13 @@ static HWND add_button(const wchar_t *text, int id)
 /* Puts the buttons that belong to the moment at the lower left, the last one always at the same place. */
 static void place_buttons(void)
 {
-    bool have = *g_game != 0;
+    bool have = *g_game != 0, calm = g_getting == CALM;
+    SetWindowTextW(GetDlgItem(g_window, ID_WAIT), g_getting == INSTALLING ? L"Waiting for the Setup..." : g_getting == CHECKING ? L"Checking the File..." : L"Getting the Game...");
+    SetWindowTextW(GetDlgItem(g_window, ID_DOWNLOAD), download_is_here(&tested_version) ? L"&Install the Game" : L"&Download the Game (1.3 GB)");
     int shown[ID_LAST - ID_FIRST + 1], n = 0;
     for (int id = ID_FIRST; id <= ID_LAST; id++) {
-        bool here = id == ID_PLAY ? have : id == ID_CHOOSE ? !have : id != ID_DOWNLOAD;   /* the download comes with step 4 of Plan.md */
+        bool here = id == ID_PLAY ? have && calm : id == ID_DOWNLOAD || id == ID_CHOOSE ? !have && calm : id == ID_WAIT ? !calm :
+                    id == ID_CANCEL ? g_getting == LOADING : id == ID_SETUP ? g_getting == INSTALLING : true;
         if (here) shown[n++] = id;
         else ShowWindow(GetDlgItem(g_window, id), SW_HIDE);
     }
@@ -230,8 +280,22 @@ static void place_buttons(void)
     DrawTextW(dc, text, -1, &r, DT_CALCRECT | DT_SINGLELINE);
     int width = r.right + S(26);
     SetWindowPos(show, HWND_BOTTOM, S(WIDTH - 13) - width, S(394), width, S(21), SWP_SHOWWINDOW | SWP_NOACTIVATE);
+    r = (RECT){ 0 };
+    DrawTextW(dc, g_line, -1, &r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    SetWindowPos(GetDlgItem(g_window, ID_UPDATES), HWND_BOTTOM, S(WIDTH - 14 - 30) - r.right, S(416), S(26), S(24), SWP_SHOWWINDOW | SWP_NOACTIVATE);
+    InvalidateRect(GetDlgItem(g_window, ID_UPDATES), NULL, FALSE);
     SelectObject(dc, old);
     ReleaseDC(g_window, dc);
+}
+
+/* A line of text above the menu, or none. */
+static void note(const wchar_t *text, const wchar_t *right)
+{
+    bool had = *g_note;
+    wcsncpy(g_note, text, 199);
+    wcsncpy(g_right, right, 63);
+    if (had != (*g_note != 0)) make_picture();   /* the logo makes room for it */
+    InvalidateRect(g_window, NULL, FALSE);
 }
 
 /* ----------------------------------------------------------------- the game */
@@ -249,14 +313,15 @@ void launcher_refresh(void)
     log_line(*g_game ? L"the game: %ls, version %ls" : L"the game was not found", g_game, g_version);
     if (!g_window) return;
     if (!*g_game) {
-        wcscpy(g_note, L"Gardendless Was Not Found on This PC. Install It, or Show Where It Is.");
+        if (g_getting == CALM) note(L"Gardendless Was Not Found on This PC. Get It from Its Makers, or Show Where It Is.", L"");
         swprintf(g_line, 96, L"Launcher " LAUNCHER_VERSION L" \u00b7 No Game Yet");
     } else {
-        *g_note = 0;
+        if (g_getting == CALM) note(L"", L"");
         swprintf(g_line, 96, L"Launcher " LAUNCHER_VERSION L" \u00b7 Gardendless %ls%ls", *g_version ? g_version : L"?", wcscmp(g_version, GAME_TESTED) ? L" (Not Tested)" : L"");
     }
-    make_picture();
+    if (!g_picture) make_picture();
     place_buttons();
+    updates_refresh(true);
     InvalidateRect(g_window, NULL, FALSE);
 }
 
@@ -376,6 +441,116 @@ static void play(void)
     EnableWindow(GetDlgItem(g_window, ID_PLAY), !g_playing);
 }
 
+/* ------------------------------------------------------------ getting the game */
+
+static void set_getting(int state) { g_getting = state; place_buttons(); InvalidateRect(g_window, NULL, FALSE); }
+
+static void show_progress(void)
+{
+    wchar_t left[160], right[64] = L"";
+    ULONGLONG time = GetTickCount64() - g_since;
+    wchar_t here[32], all[32];
+    swprintf(left, 160, L"Downloading Gardendless %ls: %ls of %ls MB", g_wanted.version, launcher_number(g_here / 1000000, here), launcher_number(g_wanted.size / 1000000, all));
+    if (time > 4000 && g_here > g_first) {
+        long long minutes = (long long)((double)(g_wanted.size - g_here) / ((double)(g_here - g_first) / (double)time) / 60000 + .5);
+        if (minutes < 1) wcscpy(right, L"Less Than a Minute Left");
+        else if (minutes < 90) swprintf(right, 64, minutes == 1 ? L"1 Minute Left" : L"%lld Minutes Left", minutes);
+        else swprintf(right, 64, L"About %lld Hours Left", (minutes + 30) / 60);
+    }
+    note(left, right);
+}
+
+static DWORD WINAPI wait_for_setup(void *process)
+{
+    WaitForSingleObject(process, INFINITE);
+    CloseHandle(process);
+    PostMessageW(g_window, WM_SETUP, 0, 0);
+    return 0;
+}
+
+static void open_setup(void)
+{
+    wchar_t path[MAX_PATH + 128];
+    if (*g_game && game_runs(g_game)) { launcher_tell(g_window, L"The Game Is Open", L"Close It First. Then Open the Setup Again."); return; }
+    download_path(&g_wanted, path);
+    SHELLEXECUTEINFOW e = { .cbSize = sizeof e, .fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC, .hwnd = g_window, .lpFile = path, .nShow = SW_SHOWNORMAL };
+    wchar_t options[MAX_PATH + 32];
+    /* The tests let it run without its questions, into a folder of theirs. */
+    if (GetEnvironmentVariableW(L"GARDENDLESS_LAUNCHER_DATA", NULL, 0) && GetEnvironmentVariableW(L"GARDENDLESS_SETUP_OPTIONS", options, MAX_PATH + 32)) e.lpParameters = options;
+    if (!ShellExecuteExW(&e) || !e.hProcess) {
+        log_line(L"the Setup was not started, error %lu", GetLastError());
+        note(L"The Setup Was Not Started. Open It Again When You Are Ready.", L"");
+        return;
+    }
+    note(L"Downloaded and Checked. Now Click Through the Game's Own Setup.", L"");
+    HANDLE thread = CreateThread(NULL, 0, wait_for_setup, e.hProcess, 0, NULL);
+    if (thread) CloseHandle(thread);
+}
+
+void launcher_get(const download *d)
+{
+    if (g_getting != CALM || g_playing) return;
+    if (!*d->sha256 || d->size <= 0) {   /* without a checksum we cannot promise that a file is the makers' */
+        ShellExecuteW(g_window, NULL, L"https://pvzge.com/en/download/", NULL, NULL, SW_SHOWNORMAL);
+        return;
+    }
+    g_wanted = *d;
+    save_keep();
+    if (download_is_here(&g_wanted)) { set_getting(INSTALLING); open_setup(); return; }
+    g_here = g_first = 0;
+    g_since = 0;
+    if (!download_begin(&g_wanted, g_window, WM_DOWNLOAD)) return;
+    show_progress();
+    set_getting(LOADING);
+}
+
+static void on_download(int what, LPARAM value)
+{
+    static const wchar_t *const why[] = {
+        [STOPPED_BY_PLAYER] = L"The Download Waits. It Goes On Where It Stopped.", [STOPPED_NO_CONNECTION] = L"No Connection. What Is Here Stays. Try Again Later.",
+        [STOPPED_NO_ROOM] = L"There Is Not Enough Room on the Disk. The Download Needs %ls MB More, and the Game About 2,000 MB.",
+        [STOPPED_DAMAGED] = L"The File Was Damaged on the Way and Is Deleted. Please Try Again.", [STOPPED_NOT_WRITTEN] = L"The File Could Not Be Written to the Disk." };
+    if (what == DOWNLOAD_RUNS) {
+        g_here = (long long)value * 1024;
+        if (!g_since) { g_since = GetTickCount64(); g_first = g_here; }
+        show_progress();
+    } else if (what == DOWNLOAD_CHECKS) { note(L"Checking That the File Is the Makers' Own...", L""); set_getting(CHECKING); }
+    else if (what == DOWNLOAD_READY) { set_getting(INSTALLING); open_setup(); }
+    else {
+        wchar_t text[200], more[32];
+        swprintf(text, 200, why[value], launcher_number((g_wanted.size - g_here) / 1000000, more));
+        set_getting(CALM);
+        note(text, L"");
+    }
+}
+
+/* The Setup has ended: finished, or closed on the way. */
+static void on_setup(void)
+{
+    wchar_t found[MAX_PATH], version[24] = L"", text[160];
+    if (g_getting != INSTALLING) return;
+    if (find_game(L"", found)) game_version(found, version);
+    if (wcscmp(version, g_wanted.version)) { note(L"The Setup Was Closed Before It Was Finished.", L""); return; }
+    log_line(L"installed: %ls, version %ls", found, version);
+    if (*g_settings.game) { wcscpy(g_settings.game, found); settings_save(&g_settings); }
+    download_delete(&g_wanted);   /* more than a gigabyte, and it is not needed any more */
+    g_getting = CALM;
+    launcher_refresh();
+    swprintf(text, 160, L"Gardendless %ls Is Installed. Press Play.", version);
+    note(text, L"");
+}
+
+void launcher_ask_versions(bool now) { versions_ask(now, g_window, WM_VERSIONS); }
+
+static void on_versions(bool answered)
+{
+    updates_refresh(answered);
+    InvalidateRect(GetDlgItem(g_window, ID_UPDATES), NULL, FALSE);
+    HWND options = FindWindowW(L"GardendlessOptions", NULL);
+    DWORD id = 0;
+    if (options && GetWindowThreadProcessId(options, &id) && id == GetCurrentProcessId()) PostMessageW(options, OPTIONS_VERSIONS, answered, 0);
+}
+
 static void on_game(int what, DWORD code)
 {
     if (what == GAME_SHOWN) { ShowWindow(g_window, SW_HIDE); return; }
@@ -394,7 +569,12 @@ static void on_game(int what, DWORD code)
 
 static void command(int id)
 {
+    if (id != ID_UPDATES) updates_close();
     switch (id) {
+    case ID_UPDATES: updates_toggle(g_window, S(WIDTH - 14), S(HEIGHT - 62)); break;
+    case ID_DOWNLOAD: launcher_get(&tested_version); break;
+    case ID_CANCEL: download_cancel(); break;
+    case ID_SETUP: open_setup(); break;
     case ID_PLAY: play(); break;
     case ID_CHOOSE: if (launcher_choose_game(g_window, g_settings.game)) { settings_save(&g_settings); launcher_refresh(); } break;
     case ID_OPTIONS: options_open(g_window); break;
@@ -402,11 +582,9 @@ static void command(int id)
         g_settings.show_launcher = !g_settings.show_launcher;
         settings_save(&g_settings);
         InvalidateRect(GetDlgItem(g_window, ID_SHOW), NULL, FALSE);
-        wcscpy(g_note, g_settings.show_launcher || !*g_game ? L"" : L"From Now On the Game Starts at Once. Hold Shift While Starting to See the Launcher Again.");
-        if (!*g_game) launcher_refresh();
-        else { make_picture(); place_buttons(); InvalidateRect(g_window, NULL, FALSE); }
+        if (*g_game && g_getting == CALM) note(g_settings.show_launcher ? L"" : L"From Now On the Game Starts at Once. Hold Shift While Starting to See the Launcher Again.", L"");
         break;
-    case ID_QUIT: case IDCANCEL: if (!g_playing) DestroyWindow(g_window); break;
+    case ID_QUIT: case IDCANCEL: if (!g_playing) { download_cancel(); DestroyWindow(g_window); } break;
     default: break;
     }
 }
@@ -425,20 +603,33 @@ static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         g_window = h;
         make_fonts();
         add_button(L"&Play", ID_PLAY);
-        add_button(L"&Download the Game (1.2 GB)", ID_DOWNLOAD);
+        EnableWindow(add_button(L"", ID_WAIT), FALSE);
+        add_button(L"", ID_DOWNLOAD);
+        add_button(L"&Cancel the Download", ID_CANCEL);
+        add_button(L"Open the &Setup Again", ID_SETUP);
         add_button(L"&Choose the Folder...", ID_CHOOSE);
         add_button(L"&Options", ID_OPTIONS);
         add_button(L"&Quit", ID_QUIT);
-        add_button(L"&Show Launcher on Startup", ID_SHOW);
+        add_button(L"Show &Launcher on Startup", ID_SHOW);
+        add_button(L"&Updates", ID_UPDATES);
         return 0;
     case WM_GAME: on_game((int)wp, (DWORD)lp); return 0;
+    case WM_DOWNLOAD: on_download((int)wp, lp); return 0;
+    case WM_SETUP: on_setup(); return 0;
+    case WM_VERSIONS: on_versions(wp); return 0;
     case WM_COMMAND: if (HIWORD(wp) == BN_CLICKED) command(LOWORD(wp)); return 0;
     case WM_DRAWITEM: draw_button((const DRAWITEMSTRUCT *)lp); return TRUE;
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
         PAINTSTRUCT p;
-        HDC dc = BeginPaint(h, &p);
+        HDC to = BeginPaint(h, &p), dc = CreateCompatibleDC(to);   /* drawn in one go: the numbers of a download must not flicker */
+        HBITMAP memory = CreateCompatibleBitmap(to, S(WIDTH), S(HEIGHT));
+        HGDIOBJ old = SelectObject(dc, memory);
         paint(dc);
+        BitBlt(to, 0, 0, S(WIDTH), S(HEIGHT), dc, 0, 0, SRCCOPY);
+        SelectObject(dc, old);
+        DeleteObject(memory);
+        DeleteDC(dc);
         EndPaint(h, &p);
         return 0;
     }
@@ -446,8 +637,10 @@ static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         LRESULT hit = DefWindowProcW(h, message, wp, lp);
         return hit == HTCLIENT ? HTCAPTION : hit;
     }
+    case WM_NCLBUTTONDOWN: updates_close(); return DefWindowProcW(h, message, wp, lp);
     case WM_NCLBUTTONDBLCLK: return 0;
     case WM_DPICHANGED: {
+        updates_close();
         const RECT *r = (const RECT *)lp;
         make_fonts();
         SetWindowPos(h, NULL, r->left, r->top, S(WIDTH), S(HEIGHT), SWP_NOZORDER | SWP_NOACTIVATE);
@@ -501,7 +694,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
 
     bool straight = *g_game && !wcsstr(line, L"--launcher") && (!g_settings.show_launcher || wcsstr(line, L"--play")) && !(GetAsyncKeyState(VK_SHIFT) & 0x8000);
     if (straight) play();
-    if (!straight || !g_playing) { ShowWindow(g_window, show); SetFocus(GetDlgItem(g_window, *g_game ? ID_PLAY : ID_CHOOSE)); }
+    if (!straight || !g_playing) { launcher_ask_versions(false); ShowWindow(g_window, show); SetFocus(GetDlgItem(g_window, *g_game ? ID_PLAY : ID_DOWNLOAD)); }
 
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {

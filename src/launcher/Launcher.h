@@ -2,6 +2,7 @@
 /* What the launcher's windows share. */
 #pragma once
 #include "../game/Settings.h"
+#include "../game/Versions.h"
 
 #define LAUNCHER_NAME L"Gardendless Launcher"
 
@@ -20,7 +21,16 @@ void launcher_game_text(const wchar_t *program, const wchar_t *version, wchar_t 
 /* A size for 96 dpi, for this window. */
 int launcher_scale(HWND h, int v);
 HFONT launcher_font(HWND h, int size, int weight);
+/* 1234567 as 1,234,567. */
+const wchar_t *launcher_number(long long n, wchar_t out[32]);
 
+/* Downloads this version of the game and opens its Setup. */
+void launcher_get(const download *d);
+/* Asks which versions are out. An open Options window hears of the answer too, with OPTIONS_VERSIONS. */
+void launcher_ask_versions(bool now);
+enum { OPTIONS_VERSIONS = WM_APP + 20 };
+/* The start screen's picture, as it is behind this child window of it. */
+void launcher_background(HWND child, HDC dc);
 /* A message with OK. */
 void launcher_tell(HWND owner, const wchar_t *title, const wchar_t *text);
 

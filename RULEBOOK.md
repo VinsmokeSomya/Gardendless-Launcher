@@ -87,6 +87,7 @@ Each line cost us time once.
 | **Read a setting from the color the game gives its row,** also when the row is hidden | Our own list of settings missed three of eight switches |
 | **A new page of the game is empty at first** | The launcher took a game that the player had closed for a failed start, and opened it again |
 | **Turn on `Runtime.enable` before `Runtime.addBinding`** | Without it, our function was not there yet when our script began, and nothing arrived |
+| **Windows' simple drawing has hard edges.** Use `Shapes.c` | The owner saw at once that the icon and the round corners were not sharp |
 | **An empty search finds nothing** in Windows' `StrStrI` | The page with the premium plants stayed empty |
 | **The look of a page is more than its colors** | Only the zoomed picture showed that the shadow and the round corners were missing |
 | **In PowerShell, no name is `[NullString]::Value`,** not `$null` | `$null` became an empty name, and Windows wanted to keep a second copy of the update key |

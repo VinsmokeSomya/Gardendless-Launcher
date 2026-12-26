@@ -47,19 +47,6 @@ static HWND item(int page, int id) { return GetDlgItem(g_page[page], id); }
 static void say(const wchar_t *text) { SetDlgItemTextW(g_self, ID_STATUS, text); }
 static long long *amount(progress *p, int which) { return which ? &p->gems : &p->coins; }
 
-static const wchar_t *number(long long n, wchar_t out[32])
-{
-    wchar_t plain[32];
-    int length = swprintf(plain, 32, L"%lld", n < 0 ? -n : n), k = 0;
-    if (n < 0) out[k++] = L'-';
-    for (int i = 0; i < length; i++) {
-        if (i && (length - i) % 3 == 0) out[k++] = L',';
-        out[k++] = plain[i];
-    }
-    out[k] = 0;
-    return out;
-}
-
 /* ---------------------------------------------------------------- showing it */
 
 static void show_worlds(void)
@@ -137,12 +124,12 @@ static void show_money(void)
         int id = ID_MONEY + i * 10;
         long long now = *amount(&g_now, i), then = *amount(&g_then, i);
         wchar_t text[128], a[32], b[32];
-        if (now == then) swprintf(text, 128, L"You Have %ls Now", number(now, a));
-        else swprintf(text, 128, L"You Have %ls Now \u2192 %ls After the Next Play", number(now, a), number(then, b));
+        if (now == then) swprintf(text, 128, L"You Have %ls Now", launcher_number(now, a));
+        else swprintf(text, 128, L"You Have %ls Now \u2192 %ls After the Next Play", launcher_number(now, a), launcher_number(then, b));
         SetWindowTextW(item(MONEY, id + 1), text);
         if (GetFocus() == item(MONEY, id) || g_wrong[i]) continue;   /* what the player is typing stays */
         g_filling = true;
-        SetWindowTextW(item(MONEY, id), number(then, a));
+        SetWindowTextW(item(MONEY, id), launcher_number(then, a));
         g_filling = false;
     }
 }
@@ -183,7 +170,7 @@ static void type_amount(int which)
     long long n = read_amount(text, most);
     g_wrong[which] = n < 0 || n > most;
     *amount(&g_then, which) = g_wrong[which] ? *amount(&g_now, which) : n;
-    swprintf(shown, 96, n < 0 ? L"Type a Whole Number from 0 to %ls" : L"Too High. The Most Is %ls", number(most, a));
+    swprintf(shown, 96, n < 0 ? L"Type a Whole Number from 0 to %ls" : L"Too High. The Most Is %ls", launcher_number(most, a));
     say(g_wrong[which] ? shown : L"");
     show_all();
 }
@@ -196,7 +183,7 @@ static void add_amount(int which, int more)
     if (fits) *to = have + fits;
     g_wrong[which] = false;
     if (!fits) wcscpy(text, L"You Already Have the Most");
-    else if (fits < more) swprintf(text, 96, L"Only %ls Added. The Most Is %ls", number(fits, a), number(most, b));
+    else if (fits < more) swprintf(text, 96, L"Only %ls Added. The Most Is %ls", launcher_number(fits, a), launcher_number(most, b));
     say(text);
     show_all();
 }
@@ -261,7 +248,7 @@ static void build(void)
         add(p, L"STATIC", L"", SS_NOPREFIX, 104, y + 30, 490, 20, id + 1);
         for (int k = 0; k < 3; k++) {
             wchar_t text[34] = L"+";
-            number(money[i].more[k], text + 1);
+            launcher_number(money[i].more[k], text + 1);
             add(p, L"BUTTON", text, WS_TABSTOP, 246 + k * 98, y - 1, 92, 26, id + 2 + k);
         }
     }

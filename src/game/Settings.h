@@ -9,6 +9,7 @@ typedef struct {
     wchar_t game[MAX_PATH];   /* PvZ2_GE.exe, chosen by the player; empty: look for it */
     bool show_launcher;       /* false: starting the launcher starts the game */
     bool look;                /* our new look */
+    bool betas;               /* tell about beta versions of the game too */
 } settings;
 
 void settings_load(settings *s);

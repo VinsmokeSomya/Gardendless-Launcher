@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* The Options window. Nothing counts before OK, except what is done with the saves. */
 #include "Launcher.h"
+#include "Updates.h"
 #include "../game/FindGame.h"
 #include "../game/SaveFile.h"
 #include <commctrl.h>
@@ -10,7 +11,7 @@
 
 enum { WIDTH = 640, HEIGHT = 363 };
 enum { GAME, MODS, SAVES, ABOUT, PAGES };
-enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID };
+enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID, ID_CHECK, ID_NEWEST, ID_BETAS };
 
 static HWND g_self, g_page[PAGES];
 static HFONT g_font, g_bold;
@@ -110,6 +111,10 @@ static void build(void)
     add(p, L"BUTTON", L"&Browse...", WS_TABSTOP, 508, 13, 84, 26, ID_BROWSE);
     add(p, L"STATIC", L"Version", 0, 14, 52, 80, 20, -1);
     add(p, L"STATIC", L"", 0, 100, 52, 490, 20, ID_VERSION);
+    add(p, L"BUTTON", L"&Check for a New Version", WS_TABSTOP, 100, 78, 164, 26, ID_CHECK);
+    add(p, L"STATIC", L"", SS_NOPREFIX | SS_CENTERIMAGE, 276, 78, 316, 26, ID_NEWEST);
+    add(p, L"BUTTON", L"&Tell Me About Beta Versions Too", BS_AUTOCHECKBOX | WS_TABSTOP, 100, 114, 300, 20, ID_BETAS);
+    CheckDlgButton(p, ID_BETAS, g_settings.betas);
 
     p = g_page[MODS];
     SendMessageW(add(p, L"STATIC", L"Cheats", 0, 14, 14, 270, 20, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
@@ -158,6 +163,7 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_CHEATS: cheats_open(h); return 0;
+        case ID_CHECK: SetDlgItemTextW(g_page[GAME], ID_NEWEST, L"Checking..."); EnableWindow(GetDlgItem(g_page[GAME], ID_CHECK), FALSE); launcher_ask_versions(true); return 0;
         case ID_BACK: case ID_EXPORT: case ID_IMPORT: saves_command(LOWORD(wp)); return 0;
         case ID_BROWSE: {
             wchar_t program[MAX_PATH];
@@ -167,12 +173,21 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         case IDOK:
             if (g_picked) wcscpy(g_settings.game, g_chosen);
             g_settings.look = IsDlgButtonChecked(g_page[MODS], ID_LOOK);
+            g_settings.betas = IsDlgButtonChecked(g_page[GAME], ID_BETAS);
             if (!settings_save(&g_settings)) MessageBoxW(h, L"The Options Could Not Be Saved.", LAUNCHER_NAME, MB_ICONWARNING);
             launcher_refresh();
             /* fall through */
         case IDCANCEL: SendMessageW(h, WM_CLOSE, 0, 0); return 0;
         default: return 0;
         }
+    case OPTIONS_VERSIONS: {
+        wchar_t text[96];
+        if (IsWindowEnabled(GetDlgItem(g_page[GAME], ID_CHECK))) return 0;   /* nobody asked here */
+        updates_newest_text(text, 96, wp);
+        SetDlgItemTextW(g_page[GAME], ID_NEWEST, text);
+        EnableWindow(GetDlgItem(g_page[GAME], ID_CHECK), TRUE);
+        return 0;
+    }
     case WM_CLOSE: launcher_close_modal(h); return 0;
     case WM_DESTROY:
         DeleteObject(g_font);

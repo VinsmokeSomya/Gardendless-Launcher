@@ -30,6 +30,10 @@ Launcher ── starts ──> PvZ2_GE.exe --remote-debugging-pipe
 | `src/game/Settings.c` | `settings.ini` and `launcher.log`, in `%APPDATA%\Gardendless Launcher`, or in `Data` beside a portable launcher |
 | `src/launcher/Cheats.c`, `PlantGrid.c` | The cheat window, and its list of plants with pictures |
 | `src/game/SaveFile.c` | What the launcher knows about the save, the wishes, and the old copies |
+| `src/launcher/Updates.c` | The window above the update icon |
+| `src/launcher/Shapes.c` | Circles, lines and boxes with smooth edges |
+| `src/game/Versions.c` | Which versions of the game are out, asked at GitHub at most once an hour |
+| `src/game/Download.c` | Gets the game's Setup from its makers, goes on after a break, and compares it with its checksum |
 | `src/game/Json.c` | A small reader for JSON |
 | `src/look/Save.js` | Runs before the game's own code: grants the wishes, and sends the save, the worlds, the plants and their pictures |
 | `src/look/Look.js` | The look. The switches follow the color that the game gives each setting's row |

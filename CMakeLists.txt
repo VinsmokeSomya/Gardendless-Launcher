@@ -12,6 +12,9 @@ foreach(file IN LISTS GAME_FILES)
     string(JSON version GET "${facts}" version)
     if(version VERSION_GREATER GAME_TESTED)
         set(GAME_TESTED ${version})
+        string(JSON GAME_SETUP_URL GET "${facts}" setup_url)
+        string(JSON GAME_SETUP_SIZE GET "${facts}" setup_size)
+        string(JSON GAME_SETUP_SHA256 GET "${facts}" setup_sha256)
     endif()
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION ${GAME_FILES})
@@ -25,16 +28,18 @@ add_custom_command(OUTPUT "${made}/Launcher.ico"
     DEPENDS logo/icon.png scripts/build/Make-Icon.ps1 VERBATIM)
 
 add_executable(launcher WIN32
-    src/launcher/Launcher.c src/launcher/Options.c src/launcher/Cheats.c src/launcher/PlantGrid.c src/launcher/Launcher.rc
-    src/game/Settings.c src/game/FindGame.c src/game/StartGame.c src/game/SaveFile.c src/game/Json.c "${made}/Launcher.ico")
+    src/launcher/Launcher.c src/launcher/Options.c src/launcher/Cheats.c src/launcher/PlantGrid.c src/launcher/Updates.c src/launcher/Shapes.c src/launcher/Launcher.rc
+    src/game/Settings.c src/game/FindGame.c src/game/StartGame.c src/game/SaveFile.c src/game/Json.c
+    src/game/Download.c src/game/Versions.c "${made}/Launcher.ico")
 set_target_properties(launcher PROPERTIES OUTPUT_NAME "Gardendless Launcher" C_STANDARD 17)
 set_source_files_properties(src/launcher/Launcher.rc PROPERTIES OBJECT_DEPENDS
     "${made}/Launcher.ico;${CMAKE_SOURCE_DIR}/src/look/Look.js;${CMAKE_SOURCE_DIR}/src/look/Save.js;${CMAKE_SOURCE_DIR}/logo/logo.png;${CMAKE_SOURCE_DIR}/src/launcher/Launcher.manifest")
 target_include_directories(launcher PRIVATE "${made}" logo src/look src/launcher)
-target_compile_definitions(launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00 "LAUNCHER_VERSION=L\"${APP_VERSION}\"" "GAME_TESTED=L\"${GAME_TESTED}\"")
+target_compile_definitions(launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00 "LAUNCHER_VERSION=L\"${APP_VERSION}\"" "GAME_TESTED=L\"${GAME_TESTED}\""
+    "GAME_SETUP_URL=L\"${GAME_SETUP_URL}\"" "GAME_SETUP_SIZE=${GAME_SETUP_SIZE}LL" "GAME_SETUP_SHA256=\"${GAME_SETUP_SHA256}\"")
 target_compile_options(launcher PRIVATE $<$<COMPILE_LANGUAGE:C>:-O2 -Wall -Wextra>)
 target_link_options(launcher PRIVATE -municode -static -s)
-target_link_libraries(launcher PRIVATE comctl32 comdlg32 crypt32 msimg32 shlwapi dwmapi uxtheme version windowscodecs ole32 shell32 uuid gdi32 user32 advapi32)
+target_link_libraries(launcher PRIVATE bcrypt comctl32 comdlg32 crypt32 winhttp msimg32 shlwapi dwmapi uxtheme version windowscodecs ole32 shell32 uuid gdi32 user32 advapi32)
 
 enable_testing()
 add_executable(TestJson tests/TestJson.c src/game/Json.c)

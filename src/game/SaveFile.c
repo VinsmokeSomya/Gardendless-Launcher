@@ -314,6 +314,22 @@ bool save_bring_back(const wchar_t *file)
     return ok;
 }
 
+static void keep(const json *player, const wchar_t *before)
+{
+    wchar_t path[MAX_PATH + 128];
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    swprintf(path, MAX_PATH + 128, L"%ls%04d-%02d-%02d %02d.%02d.%02d.json", old_saves_folder(), t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    log_line(L"the save from before the %ls: %ls", before, player && write_file(path, player->raw, player->raw_length) ? path : L"NOT KEPT");
+}
+
+void save_keep(void)
+{
+    json_file save = open_ours(L"Save.json");
+    if (save.root) keep(current_player(save.root), L"new version");
+    close_json(&save);
+}
+
 bool save_export(const wchar_t *file)
 {
     json_file save = open_ours(L"Save.json");
@@ -347,13 +363,8 @@ void save_hear(const char *message, size_t length, const wchar_t *version)
     if (begins(message, "{\"kind\":\"save\"")) { write_file(in_folder(L"Save.json", path), message, length); return; }
     json *m = json_read(message, length);
     const char *kind = json_string(m, "kind");
-    if (!strcmp(kind, "before")) {
-        const json *p = json_get(m, "player");
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        swprintf(path, MAX_PATH + 64, L"%ls%04d-%02d-%02d %02d.%02d.%02d.json", old_saves_folder(), t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-        log_line(L"the save from before the change: %ls", p && write_file(path, p->raw, p->raw_length) ? path : L"NOT KEPT");
-    } else if (!strcmp(kind, "granted")) {
+    if (!strcmp(kind, "before")) keep(json_get(m, "player"), L"change");
+    else if (!strcmp(kind, "granted")) {
         json_file wish = open_ours(L"Wishes.json");
         if (!strcmp(json_string(wish.root, "id"), json_string(m, "id")) && wish_forget()) log_line(L"the wishes are in the save");
         close_json(&wish);

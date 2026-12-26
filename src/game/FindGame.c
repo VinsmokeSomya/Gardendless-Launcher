@@ -54,8 +54,8 @@ bool find_game(const wchar_t *chosen, wchar_t program[MAX_PATH])
 {
     if (*chosen && is_game(chosen)) { wcscpy(program, chosen); return true; }
     wchar_t folder[MAX_PATH];
-    /* The tests must not find the player's own copy. */
-    if (GetEnvironmentVariableW(L"GARDENDLESS_LAUNCHER_DATA", NULL, 0)) return false;
+    /* The tests must not find the player's own copy, except the one that installs a game. */
+    if (GetEnvironmentVariableW(L"GARDENDLESS_LAUNCHER_DATA", NULL, 0) && !GetEnvironmentVariableW(L"GARDENDLESS_SETUP_OPTIONS", NULL, 0)) return false;
     if (in_uninstall_list(HKEY_CURRENT_USER, 0, program) || in_uninstall_list(HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY, program) ||
         in_uninstall_list(HKEY_LOCAL_MACHINE, KEY_WOW64_32KEY, program)) return true;
     PWSTR local = NULL;

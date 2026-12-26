@@ -8,8 +8,8 @@ Only what comes next, and what somebody must know to go on. What is done is in [
 | | Step | Finished when | State |
 |---|---|---|---|
 | **1** | This repo, the rules, the check for new versions | The check finds 0.16.31 as stable and 0.16.44 as beta | Done |
-| **2** | Start screen, find the game, Play with our look | No old picture appears; every setting works on the title, on the map and in a level | Next |
-| **3** | Cheat window, Undo, copies of the save | All worlds, all plants and all wrong numbers are tested | |
+| **2** | Start screen, find the game, Play with our look | No old picture appears; every setting works on the title, on the map and in a level | Done. A level has no settings page, only its own pause page |
+| **3** | Cheat window, Undo, copies of the save | All worlds, all plants and all wrong numbers are tested | Next |
 | **4** | Download, the update icon, back to the tested version | It works with a cut connection and a damaged file too | |
 | **5** | Setup and portable ZIP | Installing, updating and uninstalling keep the save | |
 | **6** | The owner installs it, moves the save and plays | The owner says yes | |

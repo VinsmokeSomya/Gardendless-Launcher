@@ -84,6 +84,8 @@ Each line cost us time once.
 | **Do not end the game right after a change to the save** | It writes the save a few seconds later. A new amount of coins was lost |
 | **Handle a failed start** | One of about thirty starts ended by itself. Ten more in a row were fine |
 | **"Stable" is more than the tick at GitHub** | 0.16.24-pre and 0.16.26-pre are not marked as betas there, but their names say it |
+| **Read a setting from the color the game gives its row,** also when the row is hidden | Our own list of settings missed three of eight switches |
+| **A new page of the game is empty at first** | The launcher took a game that the player had closed for a failed start, and opened it again |
 | **The look of a page is more than its colors** | Only the zoomed picture showed that the shadow and the round corners were missing |
 | **In PowerShell, no name is `[NullString]::Value`,** not `$null` | `$null` became an empty name, and Windows wanted to keep a second copy of the update key |
 | **PowerShell scripts are plain ASCII** | PowerShell 5.1 misreads other letters |

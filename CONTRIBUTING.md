@@ -6,6 +6,23 @@ Thanks for helping. Our standards are in [RULEBOOK.md](RULEBOOK.md). If you use 
 
 Open an issue and say what you did, what happened, and what you expected. Name the versions at the lower right of the launcher.
 
+## Build It
+
+You need Windows 10 or 11 and [MSYS2](https://www.msys2.org) with the packages `mingw-w64-clang-x86_64-clang`, `-cmake` and `-ninja`. In PowerShell:
+
+```powershell
+$env:Path = "C:\msys64\clang64\bin;$env:Path"   # the compiler, for this window
+cmake --preset x64
+cmake --build --preset x64
+```
+
+The program is then `build\x64\Gardendless Launcher.exe`. For a test, give it and the game folders of their own, so that your save stays as it is:
+
+```powershell
+$env:GARDENDLESS_LAUNCHER_DATA = "$PWD\build\test\launcher"
+$env:GARDENDLESS_GAME_DATA = "$PWD\build\test\game"
+```
+
 ## Change Something
 
 1. For more than a small fix, open an issue first, so that we agree before you do the work.

@@ -19,6 +19,17 @@ Launcher ── starts ──> PvZ2_GE.exe --remote-debugging-pipe
 - **Why before the first picture:** the look is put on when the game builds its page. Nobody sees the old one.
 - **The launcher must stay.** When its end of the pipe closes, the game ends. So the launcher hides while the game runs, and ends with it.
 
+## The Parts
+
+| File | What it does |
+|---|---|
+| `src/launcher/Launcher.c` | The start screen. It hides while the game runs and ends with it |
+| `src/launcher/Options.c` | The Options window |
+| `src/game/FindGame.c` | Finds the game: the player's choice, Windows' list of programs, the usual folder |
+| `src/game/StartGame.c` | Starts it, hands the script over, and waits for its end. A start that fails is tried once more |
+| `src/game/Settings.c` | `settings.ini` and `launcher.log`, in `%APPDATA%\Gardendless Launcher`, or in `Data` beside a portable launcher |
+| `src/look/Look.js` | The look. The switches follow the color that the game gives each setting's row |
+
 ## The Save
 
 The game keeps its save in the browser's storage, as readable text under the name `PvZ2_PlayerProperties`: a list of players with coins, gems, levels,

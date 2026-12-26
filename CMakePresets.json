@@ -1,0 +1,8 @@
+{
+  "version": 6,
+  "configurePresets": [
+    { "name": "x64", "generator": "Ninja", "binaryDir": "${sourceDir}/build/x64",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "CMAKE_C_COMPILER": "clang", "CMAKE_RC_COMPILER": "windres" } }
+  ],
+  "buildPresets": [ { "name": "x64", "configurePreset": "x64" } ]
+}

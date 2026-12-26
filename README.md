@@ -26,9 +26,7 @@ It changes none of the game's files, and the game is not in our downloads.
 
 ## Download
 
-> **The first release is on its way.** Until then, [build it yourself](#build-it-yourself).
-
-Two downloads, on the [releases page](https://github.com/VinsmokeSomya/Gardendless-Launcher/releases). **Not sure? Take the Setup.**
+Two downloads, on the [releases page](https://github.com/VinsmokeSomya/Gardendless-Launcher/releases/latest). **Not sure? Take the Setup.**
 
 | Download | Size | How It Works | Updates |
 |---|---|---|---|

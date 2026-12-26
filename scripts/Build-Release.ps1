@@ -53,5 +53,6 @@ Remove-Item -Recurse -Force $folder
 
 Invoke-Tool $setup @('/Qp', "/DAppVersion=$version", "/DProgram=$program", "/DOutput=$out", "/DIcon=$repo\build\x64\made\Launcher.ico", "$repo\scripts\installer\Launcher.iss")
 $files = Get-ChildItem "$out\$name-*" -File
-$files | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content "$out\Versions.txt" -Encoding ASCII
+$sums = $files | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+[IO.File]::WriteAllText("$out\Versions.txt", ($sums -join "`n") + "`n")   # these line ends, so that sha256sum -c can read it
 $files | ForEach-Object { '{0,10:N0} KB  {1}' -f ($_.Length / 1KB), $_.Name }

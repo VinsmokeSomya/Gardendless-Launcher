@@ -31,7 +31,7 @@ Keybind Editor, Plant Decoding Assistant, Save Editor, and the [Almanac](https:/
 | **2** | The page in Options, the window, Get Ready, and the Level Editor with Save and Play | Done on December 27, 2026, not released: [docs/Architecture.md](docs/Architecture.md) |
 | **3** | The other three tools, each tested in the real game | Done on December 27, 2026, not released |
 | **4** | The Almanac, with moving plants | Done on December 27, 2026, not released |
-| **5** | Test everything, release 1.1.0 | Tested on December 27, 2026; the packages are in `build/release` on the owner's PC. Publishing waits for the owner's yes |
+| **5** | Test everything, release 1.1.0 | Done, on December 27, 2026 |
 
 - **Not tested:** Windows 10, a real screen with scaling, an ARM PC.
 - **An idea, not decided:** a list My Levels, to start a saved level without the editor.

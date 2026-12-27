@@ -35,7 +35,7 @@
 
 On December 27, 2026, with 0.16.31 on Windows 11, with the packages themselves: 1 with a cut and a damaged download, but without running the game's Setup again; 3 with a world, coins and
 gems, Undo and a wrong number; 8 with an update from 1.0.0 in 3 seconds and both answers of the uninstaller; 9; 10 with a boss level too; 11; 12 with 229 plants and 798 buttons. 2, 4, 5, 6
-and 7 were not repeated, because nothing in them has changed. **Not tested:** Windows 10, an ARM PC, a real screen with scaling, a second monitor.
+and 7 were not repeated, because nothing in them has changed. After the release, an installed 1.0.0 found 1.1.0 on the public page and updated itself in 3 seconds. **Not tested:** Windows 10, an ARM PC, a real screen with scaling, a second monitor.
 
 ## Tested for 1.0.0
 

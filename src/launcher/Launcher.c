@@ -529,7 +529,7 @@ bool launcher_is_installed(void)
 void launcher_update_self(const download *d)
 {
     if (g_getting != CALM || g_playing) return;
-    if (toolbox_is_open()) { launcher_tell(g_window, L"Close the Toolbox First", L"Then Press Update Now Again."); return; }
+    if (toolbox_is_open()) { launcher_tell(g_window, L"Close the Tools First", L"Then Press Update Now Again."); return; }
     if (!launcher_is_installed()) { ShellExecuteW(g_window, NULL, L"https://github.com/VinsmokeSomya/Gardendless-Launcher/releases/latest", NULL, NULL, SW_SHOWNORMAL); return; }
     g_wanted = *d;
     g_self = true;

@@ -11,7 +11,7 @@ Not covered by the Apache License of this project:
 
 Inside our program, but not in this repository:
 
-- The tools in the Toolbox are by the makers of PvZ2 Gardendless: https://github.com/Gzh0821/pvzg_site, Apache License 2.0. We changed them: the lists and
+- The tools in the window Tools are by the makers of PvZ2 Gardendless: https://github.com/Gzh0821/pvzg_site, Apache License 2.0. We changed them: the lists and
   pictures come from the player's game, and Open, Save, and Save and Play are ours.
 - The packages that these tools need. Their names and licenses are in Licenses.txt, which is part of the program.
 - WebView2Loader.dll, Copyright (C) Microsoft Corporation, under its BSD license, which is in Licenses.txt too.

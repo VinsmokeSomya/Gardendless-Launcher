@@ -57,6 +57,8 @@ plants and worlds. It has no checksum.
 
 ## The Toolbox
 
+Players see it as **Tools**: the page in Options, and the title of its window. In the code, the files and the folders it is the Toolbox.
+
 The makers of the game have tools on their [website](https://pvzge.com/en/useful-tool/), under Apache 2.0. We show them in a window of our own, without internet.
 
 - **A process of its own.** Options starts the same program with `--toolbox=level`, `keys`, `decoding`, `save` or `almanac`. When its window is closed, all of its memory is free again. A second

@@ -254,7 +254,7 @@ static void show_title(void)
 {
     wchar_t name[MAX_PATH] = L"";
     if (*g_level && !wcscmp(g_tool, L"level")) { wcscpy(name, PathFindFileNameW(g_level)); PathRemoveExtensionW(name); wcscat(name, L" \u00b7 "); }
-    swprintf(g_title, ARRAYSIZE(g_title), L"%lsPvZ2 Gardendless \u00b7 Toolbox for v%ls", name, g_version);
+    swprintf(g_title, ARRAYSIZE(g_title), L"%lsPvZ2 Gardendless \u00b7 Tools for v%ls", name, g_version);
     SetWindowTextW(g_window, g_title);
 }
 
@@ -486,7 +486,7 @@ static void sleep_or_wake(bool visible)
 static void no_webview(HRESULT error)
 {
     log_line(L"WebView2: error %#lx", error);
-    if (launcher_ask(g_window, L"One Part of Windows Is Missing", L"The Toolbox Is Shown by Microsoft Edge WebView2. It Belongs to Windows 11, and Most PCs with Windows 10 Have It. You Can Get It from "
+    if (launcher_ask(g_window, L"One Part of Windows Is Missing", L"The Tools Are Shown by Microsoft Edge WebView2. It Belongs to Windows 11, and Most PCs with Windows 10 Have It. You Can Get It from "
                      L"Microsoft; Choose the Evergreen Bootstrapper.", L"&Open Microsoft's Page"))
         ShellExecuteW(NULL, NULL, L"https://developer.microsoft.com/microsoft-edge/webview2/", NULL, NULL, SW_SHOWNORMAL);
     DestroyWindow(g_window);
@@ -544,7 +544,7 @@ LISTENER(on_environment, HRESULT error, ICoreWebView2Environment *environment)
 static void show_page(void)
 {
     wchar_t path[MAX_PATH + 96], browser[MAX_PATH + 64];
-    if (!write_page()) { launcher_tell(g_window, L"The Toolbox Could Not Be Opened", L"Its Files Could Not Be Saved. Is the Disk Full?"); DestroyWindow(g_window); return; }
+    if (!write_page()) { launcher_tell(g_window, L"The Tools Could Not Be Opened", L"Their Files Could Not Be Saved. Is the Disk Full?"); DestroyWindow(g_window); return; }
     swprintf(path, ARRAYSIZE(path), L"%ls\\WebView2Loader.dll", folder(L"Page", browser));
     /* Unfinished levels are kept in the browser's folder, so it is with the settings. */
     swprintf(browser, ARRAYSIZE(browser), L"%ls\\Toolbox", settings_folder());
@@ -636,7 +636,7 @@ int toolbox_run(HINSTANCE self, const wchar_t *line, int show)
         .hIcon = LoadIconW(self, MAKEINTRESOURCEW(IDI_LAUNCHER)), .hbrBackground = CreateSolidBrush(RGB(27, 26, 22)) };
     RegisterClassExW(&type);
     if (!*g_version) {
-        launcher_tell(NULL, L"The Game Is Not on This PC Yet", L"The Toolbox Takes the Plants and Zombies from Your Game. Open the Launcher and Get the Game First.");
+        launcher_tell(NULL, L"The Game Is Not on This PC Yet", L"The Tools Take the Plants and Zombies from Your Game. Open the Launcher and Get the Game First.");
         return 1;
     }
     log_line(L"the game: %ls, version %ls", g_game, g_version);
@@ -645,7 +645,7 @@ int toolbox_run(HINSTANCE self, const wchar_t *line, int show)
     MONITORINFO screen = { .cbSize = sizeof screen };
     GetMonitorInfoW(MonitorFromPoint(mouse, MONITOR_DEFAULTTOPRIMARY), &screen);
     const RECT *r = &screen.rcWork;
-    g_window = CreateWindowExW(0, WINDOW, L"Toolbox", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r->left, r->top, 10, 10, NULL, NULL, self, NULL);
+    g_window = CreateWindowExW(0, WINDOW, L"Tools", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r->left, r->top, 10, 10, NULL, NULL, self, NULL);
     if (!g_window) return 1;
     int w = min(launcher_scale(g_window, 1240), r->right - r->left - 40), h = min(launcher_scale(g_window, 820), r->bottom - r->top - 40);
     BOOL dark = TRUE;
@@ -669,5 +669,5 @@ void toolbox_open(HWND owner, const wchar_t *tool)
     GetModuleFileNameW(NULL, program, MAX_PATH);
     swprintf(values, 64, L"--toolbox=%ls", tool);
     AllowSetForegroundWindow(ASFW_ANY);
-    if ((INT_PTR)ShellExecuteW(owner, NULL, program, values, NULL, SW_SHOWNORMAL) <= 32) launcher_tell(owner, L"The Toolbox Could Not Be Opened", L"");
+    if ((INT_PTR)ShellExecuteW(owner, NULL, program, values, NULL, SW_SHOWNORMAL) <= 32) launcher_tell(owner, L"The Tools Could Not Be Opened", L"");
 }

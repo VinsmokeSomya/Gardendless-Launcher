@@ -31,6 +31,11 @@
 12. **Almanac:** open every plant and press all its buttons: no error in the page. Search, world, family, and back to the same place in the list. The links from the Level Editor and the Save Editor.
     With 150 % scaling nothing is cut off.
 
+## Tested for 1.1.1
+
+On December 27, 2026: only texts have changed since 1.1.0. All texts with the new name, a level with Save and Play, and the update from 1.1.0: Update Now asks to close the tools first, and nobody
+has to get ready again.
+
 ## Tested for 1.1.0
 
 On December 27, 2026, with 0.16.31 on Windows 11, with the packages themselves: 1 with a cut and a damaged download, but without running the game's Setup again; 3 with a world, coins and

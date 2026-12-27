@@ -28,9 +28,9 @@
     </template>
     <section v-else-if="asked" class="start">
       <h1>Get Ready</h1>
-      <p>The Toolbox Takes the Plants, the Zombies and Their Pictures from Your Own Game, So That Everything Fits Your Version. For This, the Game Starts Once in the
+      <p>The Tools Take the Plants, the Zombies and Their Pictures from Your Own Game, So That Everything Fits Your Version. For This, the Game Starts Once in the
         Background, without a Window or Sound. It Takes about a Minute.</p>
-      <p>Your Save Is Not Touched. After That, the Toolbox Works without Internet and without the Game.</p>
+      <p>Your Save Is Not Touched. After That, the Tools Work without Internet and without the Game.</p>
       <p v-if="why" class="why">{{ why }}</p>
       <template v-if="part < 0"><button class="go" @click="begin">Get Ready</button></template>
       <template v-else>

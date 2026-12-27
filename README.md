@@ -1,12 +1,12 @@
 <h1 align="center">Gardendless Launcher</h1>
 
-<p align="center"><b>A launcher, a calm new look, a cheat window and a Toolbox for PvZ2 Gardendless on Windows.</b></p>
+<p align="center"><b>A launcher, a calm new look, a cheat window and five tools for PvZ2 Gardendless on Windows.</b></p>
 
 <p align="center"><img src="logo/logo.png" alt="PvZ2 Gardendless" width="480"></p>
 
 <p align="center">
   <img alt="Gardendless version" src="https://img.shields.io/badge/PvZ2%20Gardendless-0.16.31-2ea44f">
-  <img alt="Launcher version" src="https://img.shields.io/badge/Launcher-1.1.0-7048c8">
+  <img alt="Launcher version" src="https://img.shields.io/badge/Launcher-1.1.1-7048c8">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%26%2011%20x64-0078d4">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-d97706"></a>
 </p>
@@ -19,9 +19,9 @@ It changes none of the game's files, and the game is not in our downloads.
 | | PvZ2 Gardendless | Gardendless Launcher |
 |---|---|---|
 | Made by | its own team | Dumb Kid, unofficial |
-| Version | 0.16.31, the stable one | 1.1.0 |
+| Version | 0.16.31, the stable one | 1.1.1 |
 | Download | 1.3 GB, by the launcher | 4 MB |
-| On your disk | 1.7 GB | 8 MB, and 80 MB more when you use the Toolbox |
+| On your disk | 1.7 GB | 8 MB, and 80 MB more when you use the tools |
 | Your save | in the game's own folder, as before | keeps old copies in `%APPDATA%\Gardendless Launcher` |
 
 ## Download
@@ -49,7 +49,7 @@ Options, Saves, Import.
 * **Tested or Not Tested:** the update icon says whether we tested a version of the game. You may install a new one anyway, and go back to the tested one.
 * **Old copies of your save.** The launcher keeps one before every change. Bring one back, export or import.
 * **Cheat window**, if you want it, with Undo.
-* **Toolbox** with five tools: build your own levels, change the keys, look up plants and zombies, and more.
+* **Tools:** build your own levels, change the keys, look up plants and zombies, and more.
 
 ## Cheats
 
@@ -61,7 +61,7 @@ Options, Saves, Import.
 
 Cheats count from the next Play.
 
-## Toolbox
+## Tools
 
 Options, Tools opens a window of its own with the tools that the game's makers have on their [website](https://pvzge.com/en/useful-tool/). Here they work without internet.
 
@@ -80,7 +80,7 @@ Your levels are files that you can keep, share and open again.
 
 * Start the game with the launcher. Started by itself, the game has its own look.
 * **Show Launcher on Startup** off: the game starts at once. Hold `Shift` while starting to see the launcher again.
-* The Toolbox is shown by Microsoft Edge WebView2, a part of Windows 11 and of most PCs with Windows 10. If it is missing, the Toolbox tells you where to get it.
+* The tools are shown by Microsoft Edge WebView2, a part of Windows 11 and of most PCs with Windows 10. If it is missing, the launcher tells you where to get it.
 * While you play, the launcher runs unseen. When it ends, the game ends too.
 
 ## Build It Yourself
@@ -91,21 +91,21 @@ ZIP are made.
 ## Known Issues
 
 * Tested on Windows 11. Windows 10 should work but is untested.
-* The Toolbox is in English only, and it is for your version of the game: a plant that is only in a beta is not there.
+* The tools are in English only, and they are for your version of the game: a plant that is only in a beta is not there.
 * The programs are not code-signed, so SmartScreen warns the first time.
 * Beta versions of the game are not supported. They may work; cheats and the new look may not.
 
 ## How It Works
 
 The launcher is a small program in C. It starts the game with a private connection that only the two of them share, and through it gives the game our look
-before the first picture appears. The same connection tells the launcher which worlds and plants the game has and hands over your cheats. The Toolbox shows the makers' own tools, with the lists and pictures of the game on your PC.
+before the first picture appears. The same connection tells the launcher which worlds and plants the game has and hands over your cheats. The window Tools shows the makers' own tools, with the lists and pictures of the game on your PC.
 
 | Folder | What is in it |
 |---|---|
 | `src/launcher/` | the windows: start screen, Options, cheats, updates |
 | `src/game/` | finding, getting and starting the game, and the save |
-| `src/look/` | the scripts for the game: our look, the save, and what the Toolbox reads |
-| `src/toolbox/` | the page of the Toolbox, around the makers' tools |
+| `src/look/` | the scripts for the game: our look, the save, and what the tools read |
+| `src/toolbox/` | the page of the window Tools, around the makers' tools |
 | `game/` | the version of the game that we tested, with its link and checksum |
 | `logo/` | the logo and the icon |
 | `scripts/` | building, checking and releasing |

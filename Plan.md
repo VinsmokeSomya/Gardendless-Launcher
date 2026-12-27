@@ -33,7 +33,7 @@ Keybind Editor, Plant Decoding Assistant, Save Editor, and the [Almanac](https:/
 | **4** | The Almanac, with moving plants | Done on December 27, 2026, not released |
 | **5** | Test everything, release 1.1.0 | Done, on December 27, 2026 |
 
-- **Not tested:** Windows 10, a real screen with scaling, an ARM PC.
+- **Not tested:** Windows 10, a screen with more than 125 % scaling, an ARM PC.
 - **An idea, not decided:** a list My Levels, to start a saved level without the editor.
 
 ## Decided

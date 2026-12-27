@@ -38,6 +38,9 @@ static wchar_t g_note[200], g_right[64], g_line[96];
 static enum { CALM, LOADING, CHECKING, INSTALLING } g_getting;
 static download g_wanted;
 static bool g_self;                    /* it is the launcher's own Setup */
+static bool g_setup_open;              /* the game's Setup runs */
+static download g_next;                /* our own update, until the game's download has stopped for it */
+static wchar_t g_waits[24];            /* the version of the game whose download the new launcher goes on with */
 static long long g_here, g_first;      /* bytes: here now, and when this download went on */
 static ULONGLONG g_since;
 
@@ -497,18 +500,21 @@ static void open_setup(void)
     }
     note(L"Downloaded and Checked. Now Click Through the Game's Own Setup.", L"");
     HANDLE thread = CreateThread(NULL, 0, wait_for_setup, e.hProcess, 0, NULL);
+    g_setup_open = thread != NULL;
     if (thread) CloseHandle(thread);
 }
 
 void launcher_get(const download *d)
 {
-    if (g_getting != CALM || g_playing) return;
+    if (g_playing) return;
+    if (g_getting != CALM) { launcher_tell(g_window, L"Something Is Being Downloaded or Installed Already", L"Wait until It Is Finished, or Cancel It First."); return; }
     if (!*d->sha256 || d->size <= 0) {   /* without a checksum we cannot promise that a file is the makers' */
         ShellExecuteW(g_window, NULL, L"https://pvzge.com/en/download/", NULL, NULL, SW_SHOWNORMAL);
         return;
     }
     g_wanted = *d;
     g_self = false;
+    *g_waits = 0;
     save_keep();
     if (download_is_here(&g_wanted)) { set_getting(INSTALLING); open_setup(); return; }
     g_here = g_first = 0;
@@ -528,9 +534,20 @@ bool launcher_is_installed(void)
 
 void launcher_update_self(const download *d)
 {
-    if (g_getting != CALM || g_playing) return;
+    if (g_playing || *g_next.version || (g_getting != CALM && g_self)) return;   /* it is on its way already */
     if (toolbox_is_open()) { launcher_tell(g_window, L"Close the Tools First", L"Then Press Update Now Again."); return; }
     if (!launcher_is_installed()) { ShellExecuteW(g_window, NULL, L"https://github.com/VinsmokeSomya/Gardendless-Launcher/releases/latest", NULL, NULL, SW_SHOWNORMAL); return; }
+    /* One download at a time: the game's stops for ours. While the question is open, it may have come to its end. */
+    if (g_getting == LOADING) {
+        if (!launcher_ask(g_window, L"Update the Launcher First?", L"The Download of the Game Waits. The New Launcher Goes On with It Where It Stopped.", L"&Update")) return;
+        wcscpy(g_waits, g_wanted.version);
+        if (g_getting == LOADING) { g_next = *d; download_cancel(); note(L"The Download of the Game Waits...", L""); return; }
+    }
+    if (g_getting == CHECKING || g_setup_open) {
+        *g_waits = 0;
+        launcher_tell(g_window, L"The Game Is Being Installed", L"When That Is Finished, Press Update Now Again.");
+        return;
+    }
     g_wanted = *d;
     g_self = true;
     g_here = g_first = 0;
@@ -541,14 +558,36 @@ void launcher_update_self(const download *d)
 }
 
 /* Our own Setup waits until this launcher is gone, replaces it, and opens the new one. */
+static const wchar_t *waits_file(wchar_t path[MAX_PATH + 32]) { swprintf(path, MAX_PATH + 32, L"%ls\\Download Waits.txt", cache_folder()); return path; }
+
 static void replace_self(void)
 {
     wchar_t path[MAX_PATH + 128];
+    char version[24];
+    snprintf(version, sizeof version, "%ls", g_waits);
+    if (*g_waits) write_file(waits_file(path), version, strlen(version));
     download_path(&g_wanted, path);
     SHELLEXECUTEINFOW e = { .cbSize = sizeof e, .fMask = SEE_MASK_NOASYNC, .lpFile = path, .lpParameters = L"/SILENT /NORESTART /OPENLAUNCHER", .nShow = SW_SHOWNORMAL };
     if (ShellExecuteExW(&e)) { DestroyWindow(g_window); return; }
+    DeleteFileW(waits_file(path));
     set_getting(CALM);
     note(L"The Update Could Not Be Started. Please Try Again.", L"");
+}
+
+/* The launcher before this one was updated in the middle of the game's download. */
+static void go_on(void)
+{
+    wchar_t path[MAX_PATH + 32];
+    size_t length = 0;
+    char *version = read_file(waits_file(path), &length);
+    if (!version) return;
+    DeleteFileW(path);
+    log_line(L"the download of %hs goes on after the update", version);
+    wchar_t wanted[24];
+    swprintf(wanted, 24, L"%.20hs", version);
+    if (!wcscmp(wanted, GAME_TESTED)) { if (wcscmp(g_version, GAME_TESTED)) launcher_get(&tested_version); }
+    else note(L"The Download of the Game Waits. It Is behind the Update Icon.", L"");   /* another version than ours: the player chose it there */
+    free(version);
 }
 
 static void on_download(int what, LPARAM value)
@@ -557,7 +596,16 @@ static void on_download(int what, LPARAM value)
         [STOPPED_BY_PLAYER] = L"The Download Waits. It Goes On Where It Stopped.", [STOPPED_NO_CONNECTION] = L"No Connection. What Is Here Stays. Try Again Later.",
         [STOPPED_NO_ROOM] = L"There Is Not Enough Room on the Disk. The Download Needs %ls MB More, and the Game About 2,000 MB.",
         [STOPPED_DAMAGED] = L"The File Was Damaged on the Way and Is Deleted. Please Try Again.", [STOPPED_NOT_WRITTEN] = L"The File Could Not Be Written to the Disk." };
+    if (*g_next.version && (what == DOWNLOAD_READY || what == DOWNLOAD_STOPPED)) {   /* the game's download has made room for our update */
+        download own = g_next;
+        g_next = (download){ 0 };
+        set_getting(CALM);
+        note(L"", L"");
+        launcher_update_self(&own);
+        return;
+    }
     if (what == DOWNLOAD_RUNS) {
+        if (*g_next.version) return;
         g_here = (long long)value * 1024;
         if (!g_since) { g_since = GetTickCount64(); g_first = g_here; }
         show_progress();
@@ -576,6 +624,7 @@ static void on_download(int what, LPARAM value)
 static void on_setup(void)
 {
     wchar_t found[MAX_PATH], version[24] = L"", text[160];
+    g_setup_open = false;
     if (g_getting != INSTALLING) return;
     if (find_game(L"", found)) game_version(found, version);
     if (wcscmp(version, g_wanted.version)) { note(L"The Setup Was Closed Before It Was Finished.", L""); return; }
@@ -746,7 +795,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
 
     bool straight = *g_game && !wcsstr(line, L"--launcher") && (!g_settings.show_launcher || wcsstr(line, L"--play")) && !(GetAsyncKeyState(VK_SHIFT) & 0x8000);
     if (straight) play();
-    if (!straight || !g_playing) { launcher_ask_versions(false); ShowWindow(g_window, show); SetFocus(GetDlgItem(g_window, *g_game ? ID_PLAY : ID_DOWNLOAD)); }
+    if (!straight || !g_playing) { launcher_ask_versions(false); ShowWindow(g_window, show); SetFocus(GetDlgItem(g_window, *g_game ? ID_PLAY : ID_DOWNLOAD)); go_on(); }
 
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {

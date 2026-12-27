@@ -31,6 +31,15 @@
 12. **Almanac:** open every plant and press all its buttons: no error in the page. Search, world, family, and back to the same place in the list. The links from the Level Editor and the Save Editor.
     With 150 % scaling nothing is cut off.
 
+13. **Update Now while the game is being downloaded,** checked, installed, and after its Setup was closed. The download goes on in the new launcher at the same byte.
+
+**Is the launcher installed on this PC for real? Then do not run its Setup for a test:** it would replace the owner's. Make one with another `AppId` and folder.
+
+## Tested for 1.1.2
+
+On December 27, 2026: 13, with a Setup for tests; Cancel in the question; a second download from the update window gives a message. The released Setup itself was not run, because the owner's
+launcher is installed on this PC.
+
 ## Tested for 1.1.1
 
 On December 27, 2026: only texts have changed since 1.1.0. All texts with the new name, a level with Save and Play, and the update from 1.1.0: Update Now asks to close the tools first, and nobody

@@ -1,6 +1,6 @@
 # Rulebook
 
-**Version 1.2.0** · December 27, 2026
+**Version 1.3.0** · December 27, 2026
 
 How this project is kept going: what to do when the game gets a new version, and the standards that never change. It is for everyone who works here,
 people and AI agents. The same rules hold in our other project, PvZ2 for Windows.
@@ -116,6 +116,8 @@ Each line cost us time once.
 | **An empty search finds nothing** in Windows' `StrStrI` | The page with the premium plants stayed empty |
 | **The look of a page is more than its colors** | Only the zoomed picture showed that the shadow and the round corners were missing |
 | **In PowerShell, no name is `[NullString]::Value`,** not `$null` | `$null` became an empty name, and Windows wanted to keep a second copy of the update key |
+| **A button that cannot work now says why,** or is gray | Update Now did nothing while the game was being downloaded. The owner clicked, and nothing happened |
+| **Look which programs the owner has installed before a test installs one** | The tests' Setup would have replaced the owner's own launcher |
 | **PowerShell scripts are plain ASCII** | PowerShell 5.1 misreads other letters |
 | **The daily check runs only from the default branch** | Without the file there, it stops without a word |
 
@@ -130,6 +132,7 @@ Each line cost us time once.
 | 1.0.0 | December 26, 2026 | The first version |
 | 1.1.0 | December 27, 2026 | What to check when the owner says "check for updates" |
 | 1.2.0 | December 27, 2026 | The page Last Checked: up to where we have read |
+| 1.3.0 | December 27, 2026 | Two lessons: buttons that do nothing, and tests on the owner's PC |
 
 **The history folder:** [docs/History/](docs/History/) has one page for every version of the launcher, for us and the next AI agent: In Short, What We
 Built, Problems We Solved, What We Decided, What Is Not Tested. The [release notes](docs/Release%20Notes/README.md) are for players and only a few

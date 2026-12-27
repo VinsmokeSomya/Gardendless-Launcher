@@ -55,6 +55,12 @@ plants and worlds. It has no checksum.
 - The game writes to the disk a few seconds after a change. So the launcher keeps the wish for ten seconds more. Each wish has a number, and the save
   remembers the last one, so none is granted twice.
 
+## One Download at a Time
+
+The launcher downloads the game's Setup or its own, never both. **Update Now during the game's download** asks first, stops that download, updates, and leaves the version in
+`Download Waits.txt` in the cache folder. The new launcher reads it, deletes it, and goes on with the download where it stopped. While the file is checked or the game's Setup is open, a
+message says to press the button again later.
+
 ## The Toolbox
 
 Players see it as **Tools**: the page in Options, and the title of its window. In the code, the files and the folders it is the Toolbox.

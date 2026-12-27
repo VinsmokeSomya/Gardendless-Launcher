@@ -20,6 +20,7 @@ static const struct { const wchar_t *id, *name, *text; } tools[] = {
     { L"keys", L"Keybind Editor", L"Choose Which Key Does What in the Game." },
     { L"decoding", L"Plant Decoding Assistant", L"Suggests the Next Try in the Plant Code Puzzle of the Arcade." },
     { L"save", L"Save Editor", L"Change Your Save or a File: Plants, Upgrades, Garden and More. A Copy Is Kept." },
+    { L"almanac", L"Almanac", L"All Plants and Zombies with Their Texts and Values. The Plants Move." },
 };
 
 static HWND g_self, g_page[PAGES];

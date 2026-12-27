@@ -27,7 +27,7 @@
 #define PAGE L"https://toolbox.example/"
 #define PAGE_HOST L"toolbox.example"
 #define GAME_HOST L"game.toolbox.example"
-enum { READ_FORMAT = 2 };              /* a new number makes everybody Get Ready again */
+enum { READ_FORMAT = 3 };              /* a new number makes everybody Get Ready again */
 enum { WM_GAME = WM_APP + 1, WM_READ };
 enum { SILENCE = 60000 };              /* after so many milliseconds without a word from the quiet game, it is given up */
 
@@ -148,7 +148,7 @@ static void show_folder(const wchar_t *host, const wchar_t *path)
 {
     ICoreWebView2_3 *view;
     if (!g_view || FAILED(ICoreWebView2_QueryInterface(g_view, &IID_ICoreWebView2_3, (void **)&view))) return;
-    ICoreWebView2_3_SetVirtualHostNameToFolderMapping(view, host, path, COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
+    ICoreWebView2_3_SetVirtualHostNameToFolderMapping(view, host, path, COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);   /* the Almanac reads its figures as data */
     ICoreWebView2_3_Release(view);
 }
 

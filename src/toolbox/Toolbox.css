@@ -36,3 +36,13 @@ html, body { height: 100%; margin: 0; background: #1b1a16; color: #f3ead3; font:
 /* The other tools: the same. Where their upper bar holds nothing more than the name and files, it is hidden. */
 .tool .garden-tool:is(.keybind-editor-container, .decoding-shell, .save-editor-shell) { width: 100%; max-width: none; min-height: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 .tool .keybind-editor-container > .garden-bar, .tool .save-actions > :first-child, .tool .save-actions .ant-btn-dangerous, .tool .tool-footer .ant-btn-primary { display: none; }
+/* Their Almanac: as wide as the window. The buttons on a moving plant have words, because the pictures on them belong to their website. */
+#app .almanac .almanac-shell { left: 0; width: 100%; margin: 0; padding: 14px; transform: none; }
+#app .almanac .almanac-hero { padding: .7rem 1.1rem; }
+#app .almanac .almanac-hero h1 { font-size: 1.7rem; }
+#app .almanac .toolbar-switches { display: none; }
+#app .almanac .animation :is(.clips button, .form-cycle, .costume-cycle, .scene-cycle), #app .almanac .stage-switch { width: auto; height: 30px; padding: 0 10px; border: 1px solid #c9b997; border-radius: 6px; background: #28251ee0; color: #fff4d6; font: 600 13px "Segoe UI", sans-serif; }
+#app .almanac .animation .clips button::after { content: none; }
+#app .almanac .animation .action-hint { position: static; padding: 0; background: none; color: inherit; font: inherit; opacity: 1; visibility: visible; transform: none; }
+#app .almanac .animation .clips button[data-playing=true] { background: #3f7a36; }
+#app .almanac .family-option--all { font-size: 13px; }

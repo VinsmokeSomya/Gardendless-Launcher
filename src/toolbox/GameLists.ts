@@ -5,8 +5,11 @@ import objectNames from '@site/components/game-data/overrides/board-object-overr
 import templateNames from 'virtual:template-names';
 
 type List = any;
-const game = () => (globalThis as any).GAME as { version: string; lists: Record<string, List>; levels: Record<string, List>; keys: List; puzzle: List };
+const game = () => (globalThis as any).GAME as { version: string; lists: Record<string, List>; levels: Record<string, List>; keys: List; puzzle: List; figures: Record<string, string> };
 export const PICTURES = 'https://game.toolbox.example/image/';
+const FIGURES = 'https://game.toolbox.example/figure';
+// Some plants share a figure: then it is in the folder of the first one.
+export const figureFolder = (name: string) => `${FIGURES}/${game().figures[name] ?? game().figures[name.replace('-', '_')] ?? name}`;
 
 // What can stand on the board, as scripts/build-level-editor-board-objects.mjs of the makers' website does it.
 function boardObjects() {
@@ -18,6 +21,16 @@ function boardObjects() {
     return feature ? [{ code, name, category, exportClass, props: feature.PROPS, res: feature.RES, source, ...more, image }] : [];
   });
 }
+
+// The icon beside a value in the Almanac. The game's sheet has fewer icons than there are values.
+const STATS = ['AREA', 'ARMINGTIME', 'COOLDOWN', 'DAMAGE', 'FAMILY', 'PLANTFOOD', 'RANGE', 'SPEED', 'SUNCOST', 'SUNPRODUCTION', 'TOUGHNESS'];
+export function statIcon(kind: string, type: string) {
+  const name = ({ RECHARGE: 'COOLDOWN', DURATION: 'COOLDOWN', GROWTIME: 'ARMINGTIME' } as Record<string, string>)[type] ?? type;
+  return `${PICTURES}stat/${kind === 'zombie' && name === 'TOUGHNESS' ? 'TOUGHNESS_ZOMBIE' : STATS.includes(name) ? name : 'SPECIAL'}.webp`;
+}
+// "Nope" is a plant without a family.
+const NO_FAMILY = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#3b3327" stroke="#a99f86" stroke-width="3"/><path d="M12 20h16" stroke="#a99f86" stroke-width="4"/></svg>')}`;
+export const familyIcon = (code: string) => code === 'Nope' ? NO_FAMILY : `${PICTURES}family/${code}.webp`;
 
 function specialOptions() {
   const all = (list: string) => game().lists[`Objects/${list}`].objects as List[];

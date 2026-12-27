@@ -28,6 +28,8 @@
     Without WebView2, and without the game: a clear message.
 11. **Keys and saves in the Toolbox:** a changed key works in a level, and the keys changed before are still there, also for a new player. A changed save is in the game after
     Use and Play, and the old one is in Old Saves. The three questions before a save is replaced. A wrong file changes nothing. Closing with unused changes asks.
+12. **Almanac:** open every plant and press all its buttons: no error in the page. Search, world, family, and back to the same place in the list. The links from the Level Editor and the Save Editor.
+    With 150 % scaling nothing is cut off.
 
 ## Tested for 1.0.0
 

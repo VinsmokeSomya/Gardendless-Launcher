@@ -30,13 +30,13 @@ Keybind Editor, Plant Decoding Assistant, Save Editor, and the [Almanac](https:/
 | **1** | Trial: get everything from the game, the Level Editor in a window, Save and Play | Done on December 27, 2026; it works. The trial is in `build/trial` on the owner's PC |
 | **2** | The page in Options, the window, Get Ready, and the Level Editor with Save and Play | Done on December 27, 2026, not released: [docs/Architecture.md](docs/Architecture.md) |
 | **3** | The other three tools, each tested in the real game | Done on December 27, 2026, not released |
-| **4** | The Almanac | Waits for the owner's yes |
-| **5** | Test everything, release 1.1.0 | Only when the owner says so |
+| **4** | The Almanac, with moving plants | Done on December 27, 2026, not released |
+| **5** | Test everything, release 1.1.0 | Waits for the owner's yes |
 
-What still counts for steps 4 and 5:
+What still counts for step 5:
 
-- **Not tested yet:** Windows 10, a screen with scaling, a full disk during Get Ready, an update from 1.0.0 to a launcher with the Toolbox.
-- **Pictures** of the rails are not read from the game; the editor does not ask for them. The moving plants of the Almanac are in the game too.
+- **Not tested yet:** Windows 10, a real screen with scaling (the page itself is tested at 150 %), a full disk during Get Ready, an update from 1.0.0 to a launcher with the Toolbox.
+- **Pictures** of the rails are not read from the game; the editor does not ask for them. The Almanac leaves out the strip of ice at the Plant Food of the Snow Pea, and the view for developers.
 - **An idea, not decided:** a list My Levels, to start a saved level without the editor.
 - **For the release:** `VERSION`, the release notes, `docs/History/1.1.0.md`, and the README with a picture of the Toolbox.
 

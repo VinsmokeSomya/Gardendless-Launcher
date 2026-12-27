@@ -47,13 +47,14 @@ import { computed, defineAsyncComponent, ref, shallowReactive, watch } from 'vue
 import { message } from 'ant-design-vue';
 import { hear, tell } from './Host';
 import { PICTURES } from './GameLists';
+import { visit } from './Website';
 
 const TOOLS = [
   { id: 'level', name: 'Level Editor', page: defineAsyncComponent(() => import('@site/components/level-editor/App.vue')) },
   { id: 'keys', name: 'Keybind Editor', page: defineAsyncComponent(() => import('@site/components/keybind-editor/App.vue')) },
   { id: 'decoding', name: 'Plant Decoding Assistant', page: defineAsyncComponent(() => import('@site/components/plant-decoding/App.vue')) },
   { id: 'save', name: 'Save Editor', page: defineAsyncComponent(() => import('@site/components/save-editor/App.vue')) },
-  { id: 'almanac', name: 'Almanac' }
+  { id: 'almanac', name: 'Almanac', page: defineAsyncComponent(() => import('./Almanac.vue')) }
 ] as { id: string; name: string; page?: object }[];
 
 const current = ref('level'), ready = ref(false), asked = ref(false), version = ref(''), said = ref(''), why = ref(''), part = ref(-1);
@@ -63,6 +64,15 @@ const made = shallowReactive<Record<string, any>>({});   // the tools that were 
 function hold(tool: any) { for (const [id, part] of [['level', 'editor'], ['keys', 'keys'], ['save', 'save']]) if (tool?.[part]) made[id] = tool; }
 
 function go(id: string) { if (TOOLS.some(tool => tool.id === id && tool.page)) { current.value = id; tell({ kind: 'tool', tool: id }); } }
+
+// The Almanac's own links, and those to it from the other tools.
+document.addEventListener('click', event => {
+  const path = (event.target as Element).closest?.('a')?.getAttribute('href');
+  if (!path?.startsWith('/en/almanac/')) return;
+  event.preventDefault();
+  visit(path);
+  if (current.value !== 'almanac') go('almanac');
+}, true);
 
 function begin() { why.value = ''; part.value = 0; tell({ kind: 'prepare' }); }
 

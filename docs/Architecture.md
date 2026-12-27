@@ -59,7 +59,7 @@ plants and worlds. It has no checksum.
 
 The makers of the game have tools on their [website](https://pvzge.com/en/useful-tool/), under Apache 2.0. We show them in a window of our own, without internet.
 
-- **A process of its own.** Options starts the same program with `--toolbox=level`, `keys`, `decoding` or `save`. When its window is closed, all of its memory is free again. A second
+- **A process of its own.** Options starts the same program with `--toolbox=level`, `keys`, `decoding`, `save` or `almanac`. When its window is closed, all of its memory is free again. A second
   start shows the window that is open, with the other tool.
 - **C is the frame, WebView2 shows the page.** WebView2 is the part of Windows that shows web pages inside programs. The page is in our program and is
   unpacked into the cache. It may load only its own files and those from the game, nothing from the internet.
@@ -71,6 +71,9 @@ The makers of the game have tools on their [website](https://pvzge.com/en/useful
   once. The rules of the plant code puzzle, which the Plant Decoding Assistant needs, are read by Get Ready like everything else.
 - **Save Editor.** Use and Play makes the whole save a wish, as if an old copy is brought back, so the game keeps a copy of the one before. It asks first when the save
   is from a file, when somebody has played since it was opened, and when changes from the cheat window still wait. It has nothing else to do with the cheat window.
+- **Almanac.** The makers' website has a page for each plant and zombie; `Website.ts` stands in for that website. The moving plants are the game's own figures: a skeleton, a
+  map of its parts and their picture, which Get Ready copies as they are. Peas, suns and the like are cut out of larger sheets, and so are the icons. The buttons have words,
+  because the pictures on them belong to the website. Zombies do not move there either.
 - **Save and Play** saves the level, starts the game with the player's own save, and hides the Toolbox until the game ends. While the title gets brighter, the
   game ignores every wish to go somewhere, so `Level.js` waits until it is over, and tries again when the game has not moved.
 

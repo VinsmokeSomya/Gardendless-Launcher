@@ -16,12 +16,25 @@
         'beach32 beach42 cowboy25 cowboy35 dark20 dark30 dino32 dino42 egypt25 egypt35 eighties32 eighties42 future25 future35 iceage30 iceage40 kongfu16 kongfu32 kongfu48 lod_226 ' +
         'lostcity32 lostcity42 modern44 modern_zomboss_01_egypt modern_zomboss_02_pirate modern_zomboss_03_cowboy modern_zomboss_04_future modern_zomboss_05_dark modern_zomboss_06_beach modern_zomboss_07_iceage modern_zomboss_08_lostcity modern_zomboss_09_eighties ' +
         'modern_zomboss_10_dino pirate25 pirate35 sky32 arma8 sky19 sky28 sky8').split(' ');
-    // The picture behind the editor's board, for each of its names. The front yard is the game's tutorial.
-    const LAWNS = { frontyard: 'Tutorial', egypt: 'Egypt', pirate: 'Pirate', cowboy: 'Cowboy', future: 'Future', dark: 'Dark', beach: 'Beach', iceage: 'Iceage', lostcity: 'LostCity',
-        eighties: 'Eighties', dino: 'Dino', modern: 'Modern', kongfu: 'Kongfu', sky: 'Sky' };
-    // Parts of a lawn that the game shows only at times, or uses to cut something off.
-    const HIDDEN = /^(lit|Mask|ShadeClipper.*|Buttons|Guide|tide)$/;
     const RACKS = ['torch', 'blade', 'bomb', 'flag', 'nunchaku', 'hammer', 'helmet', 'fan', '3section_staff'];
+    // Peas, suns, fire and the like fly around the moving plants. Each of these is a few figures of the game, cut out of the large sheets that they are in.
+    const PARTS = {
+        'pea-projectiles': [['projectiles/Pea0PRJ', 'pea0', 'pea_g'], ['projectiles/PeaFireBluePRJ', 'BluePeaPrj', 'YellowPeaPrj']],
+        'ground-fire': [['zombies/SportzGargantuarZOMBIE', 'groundFire', 'fire']],
+        'plant-food-light': [['zombies/SportzGargantuarZOMBIE', 'plant_food_light']],
+        'plant-food-drop': [['zombies/SportzGargantuarZOMBIE', 'plant_food_light', 'groundFire', 'fire', 'shade', 'dirt', 'plantfood', 'trophyLight', 'prizeLight', 'dirtSpawn', 'PFLightning', 'butter', 'PeaBuff', 'PeaBuffWing', 'ShadowBuff', 'PlantHeat', 'Deadplant', 'PlantStrengthen', '_plant_str_rays', 'Icetrap', 'MowerWater', 'PlantEvolve', '_plant_weak_rays', 'PlantWeaken', 'PlantUnevolve', 'AquaVineEffect']],
+        'torpedo-wake': [['zombies/SportzGargantuarZOMBIE', 'MowerWater']],
+        'sun-drop': [['vases/TutorialZombieVASE', 'Sun']],
+        'sun-bomb': [['vases/TutorialZombieVASE', 'Sun', 'Ray', 'Foot', 'Blast', '_ele']],
+        'coin-drop': [['CoinGoldDP', 'CoinGolden', 'CoinSilver']],
+        'gold-tile': [['tiles/GoldTILE', 'GoldTile']],
+        'power-tile': [['tiles/PowerBetaTILE', 'Alpha', 'Beta', 'Delta', 'Gamma', 'Turnip', 'Alpha_link', 'Delta_link', 'Beta_link', 'Gamma_link', 'Turnip_link', 'light']],
+        'water-splash': [['plants/AquaVinePLANT', 'splash', 'plantWave', 'splash_pop', 'splash_pop1', 'splash_pop2']],
+        'garlic-fart': [['plants/ChiliBeanDIS', 'FartParticle']],
+        bucket: [['zombies/BasicRallyZOMBIE', 'BasicZombie', 'DuckyTube', 'FlagZombie', 'head', 'arm', 'Cone', 'Bucket', 'Bricks', 'RallyZombie', 'DuckyTubeFlag', 'DuckyTubeRally', 'BricksDrop']],
+        zoybean: [['armors/ZoybeanBucketARMOR', 'BasicZombie', 'head', 'arm', 'Cone', 'Bucket', 'Splat']],
+        'zoybean-gargantuar': [['zombies/ZoybeanGargantuarZOMBIE', 'Gargantuar', 'head', 'Splat']]
+    };
 
     // The rules of the plant code puzzle belong to a part of its own scene.
     async function readPuzzle() {
@@ -38,8 +51,7 @@
         }
         for (const name of [...WORLDS.map(world => `${world}_dangerroom`), ...TEMPLATES]) levels[name] = (await load(`levels/${name}`, cc.JsonAsset))?.json;
         for (const [name, list] of [...Object.entries(lists), ...Object.entries(levels)]) if (!list) throw new Error(`${name} is not there`);
-        tell({ kind: 'file', path: 'Lists.js', text: `globalThis.GAME = ${JSON.stringify({ lists, levels, keys: KeyListener.DefaultKeyBinds, puzzle: await readPuzzle() })};` });
-        return lists;
+        return { lists, levels, keys: KeyListener.DefaultKeyBinds, puzzle: await readPuzzle() };
     }
 
     /* ------------------------------------------------------------------- the cards */
@@ -48,6 +60,9 @@
     const sheet = display => ({ figures: JSON.parse(display.dragonAsset.dragonBonesJson).armature, image: display.dragonAtlasAsset.texture.image.data,
         parts: new Map(JSON.parse(display.dragonAtlasAsset.atlasJson).SubTexture.map(part => [part.name, part])) });
 
+    // Which of its parts a slot shows at the beginning of an animation; -1: none. A 0 is left out in the file.
+    function shownAt(animation, slot) { const frame = animation.slot?.find(s => s.name === slot.name)?.displayFrame?.[0]; return frame ? frame.value ?? 0 : slot.displayIndex ?? 0; }
+
     // One still picture of a figure: each slot shows one part, moved by its own place and by the one of its bone.
     function drawFigure(pen, { figures, parts, image }, name, moment) {
         const figure = figures.find(f => f.name === name), animation = figure?.animation.find(a => a.name === moment);
@@ -55,7 +70,7 @@
         const RAD = Math.PI / 180;
         let drawn = false;
         for (const slot of figure.slot ?? []) {
-            const at = animation.slot?.find(s => s.name === slot.name)?.displayFrame?.[0]?.value ?? slot.displayIndex ?? 0;
+            const at = shownAt(animation, slot);
             const shown = at < 0 ? null : figure.skin?.[0]?.slot.find(s => s.name === slot.name)?.display?.[at], part = shown && parts.get(shown.path ?? shown.name);
             if (!part) continue;
             const bone = figure.bone?.find(b => b.name === slot.parent)?.transform ?? {}, moved = animation.bone?.find(b => b.name === slot.parent);
@@ -114,6 +129,114 @@
             else failed.push(path);
             if (done.size % 20 === 0) await new Promise(next => setTimeout(next));
         }
+    }
+
+    // What a loaded part of the game holds, but no list names.
+    function loaded(type, fits) { let found; cc.assetManager.assets.forEach(asset => { if (!found && asset instanceof type && fits(asset)) found = asset; }); return found; }
+    const displays = prefab => prefab.data.getComponentsInChildren(cc.js.getClassByName('dragonBones.ArmatureDisplay')).filter(display => display.dragonAsset && display.dragonAtlasAsset?.texture);
+
+    // The icons of the plant families and of sun cost, damage and so on, and the backgrounds of the game's own almanac.
+    async function readIcons() {
+        const { plants } = await get('Plants');
+        await new Promise(done => cc.resources.loadScene('almanacScene', done));
+        for (const [name, icon, folder] of [['family', 'mintfam_cold', 'family'], ['elements', 'E', 'stat']]) {
+            let from, figure;
+            loaded(cc.Prefab, prefab => prefab.data && displays(prefab).some(display => {
+                figure = JSON.parse(display.dragonAsset.dragonBonesJson).armature.find(f => f.name === name && f.slot.some(s => s.name === icon));
+                if (figure) from = sheet(display);
+                return figure;
+            }));
+            for (const animation of figure?.animation ?? []) {
+                const shown = figure.skin[0].slot.find(s => s.name === icon).display[shownAt(animation, figure.slot.find(s => s.name === icon))], part = shown && from.parts.get(shown.path ?? shown.name);
+                if (part) picture(`image/${folder}/${animation.name}.webp`, cutOut({ rect: part, texture: { image: { data: from.image } } }), .9);
+            }
+            if (!figure) failed.push(folder);
+        }
+        for (const frame of plants.bgSprites) if (frame) picture(`image/almanac/backgrounds/${frame.name}.webp`, cutOut(frame), .85);
+    }
+
+    function cutOut({ rect, rotated, texture }) {
+        const canvas = Object.assign(document.createElement('canvas'), { width: rect.width, height: rect.height }), pen = canvas.getContext('2d');
+        if (rotated) { pen.translate(0, rect.height); pen.rotate(-Math.PI / 2); pen.drawImage(texture.image.data, rect.x, rect.y, rect.height, rect.width, 0, 0, rect.height, rect.width); }
+        else pen.drawImage(texture.image.data, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+        return canvas;
+    }
+
+    /* ------------------------------------------------------ the moving plants */
+
+    // A figure of the game is a skeleton, a map of its parts, and their picture. The Almanac plays them as they are.
+    async function sendFigure(folder, skeleton, atlas, canvas) {
+        const blob = await new Promise(done => canvas.toBlob(done, 'image/webp', .9)), reader = new FileReader();
+        await new Promise(done => { reader.onload = done; reader.readAsDataURL(blob); });
+        tell({ kind: 'file', path: `figure/${folder}/skeleton.json`, text: JSON.stringify(skeleton) });
+        tell({ kind: 'file', path: `figure/${folder}/atlas.json`, text: JSON.stringify(atlas) });
+        tell({ kind: 'file', path: `figure/${folder}/texture.webp`, base64: reader.result.split(',')[1] });
+    }
+    const whole = image => { const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }); canvas.getContext('2d').drawImage(image, 0, 0); return canvas; };
+
+    // Some figures of one or more sheets, with the figures and pictures that they use, on a sheet of their own.
+    function cutFigures(sources) {
+        const armature = [], parts = [], WIDE = 1024;
+        let skeleton;
+        for (const { bones, atlas, image, names } of sources) {
+            skeleton ??= bones;
+            const wanted = [...names], had = new Set();
+            for (const name of wanted) {
+                const figure = bones.armature.find(a => a.name === name);
+                if (!figure || had.has(name)) continue;
+                had.add(name);
+                armature.push(figure);
+                for (const shown of (figure.skin ?? []).flatMap(skin => skin.slot ?? []).flatMap(slot => slot.display ?? [])) {
+                    const path = shown.path ?? shown.name;
+                    if (shown.type === 'armature') wanted.push(path);
+                    else { const part = atlas.SubTexture.find(p => p.name === path); if (part && !parts.some(p => p.part === part)) parts.push({ part, image }); }
+                }
+            }
+        }
+        parts.sort((a, b) => b.part.height - a.part.height);
+        let x = 0, y = 0, high = 0;
+        const places = parts.map(({ part }) => {
+            if (x + part.width > WIDE) { x = 0; y += high + 2; high = 0; }
+            const at = { x, y };
+            x += part.width + 2;
+            high = Math.max(high, part.height);
+            return at;
+        });
+        const width = Math.max(WIDE, ...parts.map(({ part }) => part.width)), canvas = Object.assign(document.createElement('canvas'), { width, height: y + high }), pen = canvas.getContext('2d');
+        parts.forEach(({ part, image }, i) => pen.drawImage(image, part.x, part.y, part.width, part.height, places[i].x, places[i].y, part.width, part.height));
+        return [{ ...skeleton, armature }, { name: skeleton.name, imagePath: 'texture.webp', width, height: canvas.height, SubTexture: parts.map(({ part }, i) => ({ ...part, ...places[i] })) }, canvas];
+    }
+
+    async function readFigures(lists, step) {
+        const folders = {}, had = new Map(), sending = new Set();
+        const send = async (...figure) => {
+            const one = sendFigure(...figure).finally(() => sending.delete(one));
+            sending.add(one);
+            if (sending.size >= 6) await Promise.race(sending);   // the pictures are packed beside each other, but not all at once
+        };
+        const read = display => ({ bones: JSON.parse(display.dragonAsset.dragonBonesJson), atlas: JSON.parse(display.dragonAtlasAsset.atlasJson), image: display.dragonAtlasAsset.texture.image.data });
+        for (const { CODENAME: code, RES } of lists['Features/PlantFeatures'].PLANTS) {
+            step();
+            const prefab = await load(`plants/${RES?.Disabled}DIS`, cc.Prefab), display = prefab && displays(prefab)[0];
+            if (!display) { failed.push(`figure ${code}`); continue; }
+            const own = display.dragonAsset._uuid;
+            if (!had.has(own)) { had.set(own, code); const { bones, atlas, image } = read(display); await send(code, bones, atlas, whole(image)); }
+            folders[code] = had.get(own);
+        }
+        for (const [name, sources] of Object.entries(PARTS)) {
+            try {
+                const all = [];
+                for (const [path, ...names] of sources) {
+                    const prefab = await load(path, cc.Prefab) ?? loaded(cc.Prefab, p => p.data?.name === path || p.name === path);
+                    const display = displays(prefab).find(d => { const { armature } = JSON.parse(d.dragonAsset.dragonBonesJson); return names.every(n => armature.some(a => a.name === n)); });
+                    all.push({ ...read(display), names });
+                }
+                await send(name, ...cutFigures(all));
+                folders[name] = name;
+            } catch (error) { failed.push(`figure ${name}`); }
+        }
+        await Promise.all(sending);
+        return folders;
     }
 
     /* ------------------------------------------------------ what only the game can draw */
@@ -206,28 +329,16 @@
         camera.end();
     }
 
-    async function readLawns(step) {
-        const SIZE = 1100, camera = makeCamera(SIZE);
-        // Three columns and rows from the middle, and a bit around them: the editor expects this part and lays it side by side, mirrored.
-        const BOARD = [456, 396, 698, 634];
-        for (const [name, lawn] of Object.entries(LAWNS)) {
-            step();
-            const pixels = await camera.shoot(`lawns/${lawn}LAWN`, node => each(node, n => { if (HIDDEN.test(n.name)) n.active = false; }));
-            if (pixels) picture(`image/almanac/backgrounds/${name}.webp`, toCanvas(pixels, SIZE, BOARD), .85);
-            else failed.push(`lawn ${name}`);
-        }
-        camera.end();
-    }
-
     async function read() {
-        const lists = await readLists();
-        const of = lists['Features/PlantFeatures'].PLANTS.length + lists['Features/ZombieFeatures'].ZOMBIES.length + 5 * (lists['Features/TilesFeatures'].Tiles.length + lists['Features/TombstonesFeatures'].Tombstones.length
-            + 2 * Object.keys(LAWNS).length);
+        const game = await readLists(), { lists } = game;
+        const of = 4 * lists['Features/PlantFeatures'].PLANTS.length + lists['Features/ZombieFeatures'].ZOMBIES.length + 5 * (lists['Features/TilesFeatures'].Tiles.length + lists['Features/TombstonesFeatures'].Tombstones.length);
         let at = 0;
         const step = by => () => { at += by; if (at % 25 < by) tell({ kind: 'progress', at, of }); };
         await readCards(lists, step(1));
+        await readIcons();
+        game.figures = await readFigures(lists, step(3));
         await readObjects(lists, step(5));
-        await readLawns(step(10));
+        tell({ kind: 'file', path: 'Lists.js', text: `globalThis.GAME = ${JSON.stringify(game)};` });
         tell({ kind: 'done', failed });
     }
 

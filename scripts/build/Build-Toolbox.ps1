@@ -19,11 +19,11 @@ function Invoke-Tool([string]$Tool, [string[]]$Values) {
     if ($LASTEXITCODE) { throw "$Tool ended with $LASTEXITCODE" }
 }
 
-# Their code: only the folder with the tools, without its history.
+# Their code: only the folders with the tools, without its history.
 if (-not (Test-Path "$work\site\.git")) { Invoke-Tool git @('init', '-q', "$work\site") }
 $git = @('-C', "$work\site")
-if ((git @git rev-parse -q --verify HEAD) -ne $commit) {
-    Invoke-Tool git ($git + @('sparse-checkout', 'set', 'src/components'))
+if ((git @git rev-parse -q --verify HEAD) -ne $commit -or -not (Test-Path "$work\site\src\.vuepress\lib")) {
+    Invoke-Tool git ($git + @('sparse-checkout', 'set', 'src/components', 'src/.vuepress/lib', 'src/.vuepress/public/assets/almanac-animation/vendor'))
     Invoke-Tool git ($git + @('fetch', '-q', '--depth', '1', '--filter=blob:none', $site, $commit))
     Invoke-Tool git ($git + @('checkout', '-q', '--detach', $commit))
 }

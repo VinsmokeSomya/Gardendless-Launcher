@@ -11,17 +11,51 @@ const change = (code, from, to, file) => {
   return code.replaceAll(from, to);
 };
 
+// Their Almanac takes its lists from files and its icons from their website. Ours are from the game.
+const LISTS = JSON.stringify(resolve(import.meta.dirname, 'GameLists.ts'));
+function almanac(code, file, id) {
+  const name = file.split('/').at(-1), swap = (...pairs) => pairs.reduce((all, [from, to]) => change(all, from, to, file), code);
+  if (name === 'almanac-data.mjs') return swap(
+    ["import { createHash } from 'node:crypto';\nimport { readFileSync, existsSync } from 'node:fs';\nimport { fileURLToPath } from 'node:url';",
+      `import { gameList, familyIcon, statIcon } from ${LISTS};\nimport plantNames from '../../components/plantsAlmanac/i18n.json';\nimport zombieNames from '../../components/zombiesAlmanac/i18n.json';`],
+    ["const readJson = (relativePath) => JSON.parse(readFileSync(new URL(relativePath, import.meta.url), 'utf8'));", "const readJson = path => gameList(/raw.*(?=\\.json)/.exec(path)[0]);"],
+    ["readJson('../../components/plantsAlmanac/i18n.json')", 'plantNames'], ["readJson('../../components/zombiesAlmanac/i18n.json')", 'zombieNames'],
+    // Only their view for developers needs these.
+    ['const DEVELOPER_PAYLOAD_CATALOG = createDeveloperPayloadCatalog();', "const DEVELOPER_PAYLOAD_CATALOG = { entryMap: { get: () => ({ url: '' }) } };"],
+    ['imageExists: existsSync(getImageFile(image)),', ''],
+    ["icon: labelEntry?.icon ?? '',", 'icon: statIcon(kind, type),'],
+    ["icon: `/assets/wikicon/${familyIconName || 'None'}_familyicon.webp`,", 'icon: familyIcon(familyCode),']);
+  if (name === 'AlmanacDirectoryPage.vue') return id.includes('?') ? code : swap(['<img src="/assets/wikicon/All_familyicon.webp" alt="" width="42" height="42">', '<b>All</b>']);
+  if (name === 'plant-animation-player.js') return swap(
+    ["import lightTextureUrl from './assets/plant-food-light/texture.png';", `import { figureFolder } from ${LISTS};`],
+    ["import { createSnowPeaIce, loadSnowPeaIce } from './plant-snow-pea-ice';\n", 'const createSnowPeaIce = null;\n'],   // a picture that is part of their code
+    ["(code === 'snowpea' || config.pack === 'snowpea') && loadSnowPeaIce(readImage, signal),", 'null,'],
+    ['`${assetRoot}/${name}`', 'figureFolder(name)'], ['/texture.png`', '/texture.webp`'],
+    ['readImage(lightTextureUrl, signal)', "loadRigAssets('plant-food-light')"],
+    // The game's figures are made with 30 pictures a second. More only costs power.
+    ['app.ticker.add(ticker => {', 'app.ticker.maxFPS = 30;\n    app.ticker.add(ticker => {']);
+  if (name === 'plant-animation-effects.js') return swap(['factory.parseDragonBonesData(lightSkeleton, key);', 'factory.parseDragonBonesData(light[0], key);'], ['factory.parseTextureAtlasData(lightAtlas, texture, key);', 'factory.parseTextureAtlasData(light[1], texture, key);'],
+    ['createPlantFoodLight(PIXI, factory, stage, image, position, scale) {', 'createPlantFoodLight(PIXI, factory, stage, light, position, scale) {\n  const image = light[2];']);
+  // Words instead of the pictures on their buttons.
+  if (name === 'PlantAnimation.vue') return code.replace(/<img :src="controlsPath \+ 'change-form\.png'" alt="">/, '{{ labels.nextForm }}').replace(/<img :src="controlsPath \+ 'costume-roller\.png'" alt="">/, '{{ labels.nextCostume }}')
+    .replace(/<img :src="controlsPath \+ 'scene-ship\.webp'" alt="">/, '{{ labels.background }}').replace(/<img :src="(controlsPath|clipControls)[^>]*>/g, '').replace(/url\('\/assets\/almanac-animation[^)]*\)[^;]*;/g, 'none;');
+  if (name === 'AlmanacEntityPage.vue') return code.replace(/<img\s+:src="showAnimation \? [^>]*>/, '{{ modeAction }}');
+  return code;
+}
+
 const theirs = {
   name: 'the-makers-tools',
   enforce: 'pre',
-  resolveId: id => ({ 'virtual:template-names': '\0template-names', 'vuepress/client': '\0website' })[id],
+  resolveId: id => id === 'virtual:template-names' ? '\0template-names' : null,
   load(id) {
     if (id === '\0template-names') {
       const { templates } = JSON.parse(readFileSync(`${site}/components/game-data/raw/Levels/specials/templates.json`, 'utf8'));
       return `export default ${JSON.stringify(templates.map(({ level, ...name }) => name))}`;
     }
-    // A part of their website: it shows what is in it.
-    if (id === '\0website') return 'export const ClientOnly = (_, { slots }) => slots.default?.();';
+    // The advertisements of their website, and its view for developers, which has a switch of its own.
+    if (/almanac-v2[\\/](AdSenseUnit|AlmanacDeveloperPanel)\.vue$/.test(id)) return '<template><!-- --></template>';
+    // A picture that is part of their code. Ours is cut out of the game too.
+    if (/plant-food-light[\\/](atlas|skeleton)\.json$/.test(id)) return { code: 'export default null;', moduleType: 'js' };
     // The names of the keys for plants begin with "Plant_" in 0.16.31 and with "Game_" in later versions.
     if (/keybind-editor[\\/]locales[\\/]en\.json$/.test(id)) {
       const names = JSON.parse(readFileSync(id, 'utf8'));
@@ -37,10 +71,12 @@ const theirs = {
   },
   transform(code, id) {
     const file = id.split('?')[0].replaceAll('\\', '/');
-    if (!file.startsWith(site.replaceAll('\\', '/')) || !/\.(ts|vue|mjs)$/.test(file)) return;
+    if (!file.startsWith(site.replaceAll('\\', '/')) || !file.includes('/components/') && !file.endsWith('/almanac-data.mjs') || !/\.(ts|vue|m?js)$/.test(file)) return;
+    code = code.replaceAll('\r\n', '\n');   // Git may have written them the Windows way
     // Pictures come from the game's folder. Those of objects are .webp there.
     code = code.replaceAll('/assets/image/', 'https://game.toolbox.example/image/').replace(/(objects\/object_[^`'"]*)\.png/g, '$1.webp').replace(/quiz-plants\/(\w+)\.png/g, 'plants/plants_$1_c.webp');
     code = code.replaceAll('./locales/*.json', './locales/en.json');   // the Toolbox is in English, like the launcher
+    code = almanac(code, file, id);
     // Our Open, Save and Save and Play need the editor's own functions.
     if (file.endsWith('/level-editor/App.vue') && !id.includes('?')) code = change(code, 'const editor = useLevelEditor();', 'const editor = useLevelEditor();\ndefineExpose({ editor });', file);
     if (file.endsWith('/keybind-editor/App.vue') && !id.includes('?')) {
@@ -50,7 +86,6 @@ const theirs = {
     if (file.endsWith('/save-editor/App.vue') && !id.includes('?')) {
       const last = 'const saveArchive = () => {', kept = 'kept: () => { cleanSnapshot = snapshot(); }';
       code = change(code, last, `defineExpose({ save: { handleUpload, checkSave, finalData, history, validationErrors, legacySaveKeys, ${kept} } });\n${last}`, file);
-      code = change(code, "getAlmanacEntityPath('plant', selectPlantValue.value, String(i18nLanguage))", 'null', file);   // a page of their website
       code = change(code, "code === 'chooser' ?", "code === 'chooser' || code === 'epic' ?", file);   // the extra worlds have no lawn of their own
       // Without a value it says what to choose.
       code = change(code, 'v-model:value="selectPlantValue" show-search', `:value="selectPlantValue || undefined" @update:value="value => selectPlantValue = value ?? ''" show-search`, file);
@@ -67,6 +102,7 @@ const theirs = {
       return `${'='.repeat(100)}\n${name} ${version} (${license})\n\n${file ? readFileSync(`${folder}/${file}`, 'utf8').trim() : ''}\n`;
     });
     const head = 'The tools are from the website of PvZ2 Gardendless, https://github.com/Gzh0821/pvzg_site, Apache License 2.0. We changed how they get their lists and pictures.\nThey use these packages:\n\n';
+    texts.push(`${'='.repeat(100)}\nPixiJS 8.9.2 and DragonBonesJS (MIT)\n\n${readFileSync(`${site}/.vuepress/public/assets/almanac-animation/vendor/LICENSE.txt`, 'utf8').trim()}\n`);
     this.emitFile({ type: 'asset', fileName: 'Licenses.txt', source: head + texts.join('\n') });
   }
 };
@@ -74,7 +110,7 @@ const theirs = {
 export default {
   base: './',
   plugins: [theirs, vue()],
-  resolve: { alias: { '@site': site } },
+  resolve: { alias: { '@site': site, 'vuepress/client': resolve(import.meta.dirname, 'Website.ts') } },
   worker: { format: 'es', rolldownOptions: { output: { entryFileNames: '[name].js' } } },
   build: {
     outDir: 'page', target: 'chrome120', modulePreload: false, chunkSizeWarningLimit: 5000,

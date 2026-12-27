@@ -102,11 +102,10 @@
 
     const get = async name => System.import(`chunks:///_virtual/${name}.ts`);
 
-    // The way through a world is a tree of places: levels, plants, upgrades, gift boxes and doors to extra levels. For each plant and upgrade
-    // we need the last main level on the way to it. Main levels are the ones with a plain number on the map.
-    function readWorld(map, Kind, Upgrade) {
-        const places = map.levelIslands, find = node => places.findIndex(place => place === node || place.islandNode === node);
-        const from = new Map([[0, -1]]), queue = [0];
+    // The way through a world is a tree of places: levels, plants, upgrades, gift boxes and doors to a quest. For each place, the one before it.
+    function readWay(places, begin) {
+        const find = node => places.findIndex(place => place === node || place.islandNode === node);
+        const from = new Map([[begin, -1]]), queue = [begin];
         while (queue.length) {
             const i = queue.shift();
             for (const next of [places[i].nextIsland, ...places[i].otherNextIslands ?? []]) {
@@ -114,21 +113,38 @@
                 if (k >= 0 && !from.has(k)) { from.set(k, i); queue.push(k); }
             }
         }
+        return from;
+    }
+
+    // Main levels are the ones with a plain number on the map. For each plant and upgrade we need the last main level on the way to it, or the
+    // side level right before it. Side levels are extra levels such as "20-1", and those of the plant quests: a door in the world leads to
+    // them, and they are on a map of their own.
+    function readWorld(map, quests, Kind, Upgrade) {
+        const places = map.levelIslands, from = readWay(places, 0), doors = [];
         const number = place => place.islandDisplay === Kind.level && place.levelJsonsID?.length && /^\d+$/.test(place.levelNodeName.trim()) ? +place.levelNodeName : 0;
-        const world = { levels: [], sides: [], plants: [], upgrades: [] };
-        places.forEach((place, i) => {
-            if (!from.has(i)) return;
-            const own = number(place);
-            let after = 0, side = false;
-            for (let k = from.get(i); k >= 0 && !after; k = from.get(k)) {
-                after = number(places[k]);
-                if (!after && places[k].islandDisplay === Kind.level) side = true;
+        const world = { levels: [], sides: [], plants: [], upgrades: [] }, side = new Map();   // a place's number in `sides`
+        const add = (place, after) => world.sides.push({ ids: place.levelJsonsID ?? [], after }) - 1;
+        const before = (way, i, good) => { for (let k = way.get(i); k >= 0; k = way.get(k)) if (good(k)) return k; return -1; };
+        const main = i => { const k = before(from, i, k => number(places[k])); return k < 0 ? 0 : number(places[k]); };
+        for (const i of from.keys()) {   // in the order of the way, so what is before a place is known already
+            const place = places[i], own = number(place), level = place.islandDisplay === Kind.level;
+            if (own) { world.levels[own - 1] = place.levelJsonsID; continue; }
+            if (level) { side.set(i, add(place, main(i))); continue; }
+            const k = before(from, i, k => number(places[k]) || side.has(k)), comes = side.has(k) ? { level: 0, after: main(i), side: side.get(k) } : { level: main(i) };
+            if (place.islandDisplay === Kind.plant) world.plants.push({ id: place.plantDisplayed, ...comes });
+            else if (place.islandDisplay === Kind.upgrade) world.upgrades.push({ id: Upgrade[place.upgradeDisplayed], level: comes.level });
+            else if (place.islandDisplay === Kind.epicPortal) doors.push([place.epicLevelJsonsID ?? [], main(i)]);
+        }
+        for (const [first, after] of doors) {
+            const begin = quests?.levelIslands.findIndex(place => place.levelJsonsID?.some(id => first.includes(id))) ?? -1;
+            if (begin < 0) { console.warn(`[save] no quest for ${first}`); continue; }
+            const way = readWay(quests.levelIslands, begin), won = new Map();
+            for (const i of way.keys()) {
+                const place = quests.levelIslands[i];
+                if (place.islandDisplay === Kind.level) won.set(i, add(place, after));
+                else if (place.islandDisplay === Kind.plant) world.plants.push({ id: place.plantDisplayed, level: 0, after, side: won.get(before(way, i, k => won.has(k))) ?? 0 });
             }
-            if (own) world.levels[own - 1] = place.levelJsonsID;
-            else if (place.islandDisplay === Kind.level) world.sides.push({ ids: place.levelJsonsID ?? [], after });
-            else if (place.islandDisplay === Kind.plant) world.plants.push({ id: place.plantDisplayed, level: side ? 0 : after });   // 0: behind a side level
-            else if (place.islandDisplay === Kind.upgrade) world.upgrades.push({ id: Upgrade[place.upgradeDisplayed], level: side ? 0 : after });
-        });
+        }
         if (!world.levels.length || Array.from(world.levels).some(level => !level)) throw new Error('its main levels are not all there');
         return world;
     }
@@ -144,13 +160,14 @@
             const file = { iceage: 'Iceage', lostcity: 'LostCity' }[code] ?? code[0].toUpperCase() + code.slice(1);
             const prefab = await load(`worldmaps/${file}WORLDMAP`);
             if (!prefab) continue;
-            const node = cc.instantiate(prefab);
+            const questPrefab = await load(`worldmaps/epic/Epic${file}WORLDMAP`), node = cc.instantiate(prefab), questNode = questPrefab && cc.instantiate(questPrefab);
             try {
-                const world = readWorld(node.getComponent('WorldMap'), Kind, UpgradeEnum);
+                const world = readWorld(node.getComponent('WorldMap'), questNode?.getComponent('WorldMap'), Kind, UpgradeEnum);
                 const known = Object.keys(names).find(key => key.toLowerCase() === code);
                 data.worlds.push({ id: Worlds[code], name: names[known]?.Name?.en ?? file, always: AllPlayerProperties.StartingWorlds.includes(Worlds[code]), original: ORIGINAL[code] ?? 0, ...world });
             } catch (error) { console.warn(`[save] ${code}: ${error.message}`); }
             node.destroy();
+            questNode?.destroy();
         }
 
         // The plants in the game's order, and a sheet with their pictures, 56 by 48 each, 16 in a row.

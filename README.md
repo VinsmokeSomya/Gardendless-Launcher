@@ -6,7 +6,7 @@
 
 <p align="center">
   <img alt="Gardendless version" src="https://img.shields.io/badge/PvZ2%20Gardendless-0.16.31-2ea44f">
-  <img alt="Launcher version" src="https://img.shields.io/badge/Launcher-1.2.0-7048c8">
+  <img alt="Launcher version" src="https://img.shields.io/badge/Launcher-1.2.1-7048c8">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%26%2011%20x64-0078d4">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-d97706"></a>
 </p>
@@ -19,7 +19,7 @@ It changes none of the game's files, and the game is not in our downloads.
 | | PvZ2 Gardendless | Gardendless Launcher |
 |---|---|---|
 | Made by | its own team | Dumb Kid, unofficial |
-| Version | 0.16.31, the stable one | 1.2.0 |
+| Version | 0.16.31, the stable one | 1.2.1 |
 | Download | 1.3 GB, by the launcher | 4 MB |
 | On your disk | 1.7 GB | 8 MB, and 80 MB more when you use the tools |
 | Your save | in the game's own folder, as before | keeps old copies in `%APPDATA%\Gardendless Launcher` |

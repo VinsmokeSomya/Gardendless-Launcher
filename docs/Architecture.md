@@ -48,7 +48,7 @@ The game keeps its save in the browser's storage, as readable text under the nam
 plants and worlds. It has no checksum.
 
 - `Save.js` sends it to the launcher whenever it has changed. That copy, `Save.json`, is what the cheat window shows.
-- The first time a version of the game runs, `Save.js` also sends its worlds, levels, plants and pictures (`Game.json`). That takes about ten seconds on the
+- The first time a version of the game runs, `Save.js` also sends its worlds, levels, plant quests, plants and pictures (`Game.json`). That takes about ten seconds on the
   title and disturbs nothing. So a new version of the game brings its own plants, and we ship none of its pictures.
 - A cheat is remembered as a wish, such as "Ancient Egypt up to level 12". At the next Play, our code puts it into the save before the game reads it.
 - Before that, the old save goes into `Old Saves`, in the format of the game's own Export.

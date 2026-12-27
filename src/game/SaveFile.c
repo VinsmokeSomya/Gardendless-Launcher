@@ -7,7 +7,7 @@
 #include <string.h>
 #include <wincrypt.h>
 
-enum { DATA_FORMAT = 3 };   /* of Game.json: a new number makes Save.js read the game again */
+enum { DATA_FORMAT = 4 };   /* of Game.json: a new number makes Save.js read the game again */
 enum { WON = 3 };   /* in the save: 3 is a level that was just won, 4 one whose place on the map shows it */
 
 static const wchar_t *in_folder(const wchar_t *name, wchar_t path[MAX_PATH + 64])
@@ -72,9 +72,11 @@ game_data *data_load(void)
             int id = (int)json_number(g, "id", -1), i = 0;
             for (const json *q = plants->first; q && json_number(q, "id", -2) != id; q = q->next) i++;
             if (i >= d->plants) continue;
-            w->plant[w->plants++] = (gain){ i, (int)json_number(g, "level", 0) };
+            w->plant[w->plants++] = (gain){ i, (int)json_number(g, "level", 0), (int)json_number(g, "after", 0), (int)json_number(g, "side", 0) };
             d->plant[i].by_world = true;
         }
+        const json *sides = json_get(p, "sides");
+        for (const json *side = sides ? sides->first : NULL; side && w->sides < MOST_SIDES; side = side->next) w->side_after[w->sides++] = (int)json_number(side, "after", 0);
         for (const json *u = upgrades ? upgrades->first : NULL; u && w->upgrades < MOST_GAINS; u = u->next) w->upgrade[w->upgrades++] = (int)json_number(u, "level", 0);
         /* In the order in which they come; those behind an extra level last. */
         for (int i = 1; i < w->plants; i++) for (int k = i; k && (w->plant[k].level ? w->plant[k].level : 999) < (w->plant[k - 1].level ? w->plant[k - 1].level : 999); k--) {
@@ -112,7 +114,29 @@ void progress_set_world(const game_data *d, progress *p, int world, int level)
     if (level > w->levels) level = w->levels;
     if (level < 0 && w->always) level = 0;
     p->level[world] = level;
-    for (int i = 0; i < w->plants; i++) p->plant[w->plant[i].plant] = d->plant[w->plant[i].plant].start || comes(w, w->plant[i].level, level);
+    for (int i = 0; i < w->sides; i++) p->side[world][i] = p->side[world][i] && level >= w->side_after[i];
+    for (int i = 0; i < w->plants; i++) {
+        const gain *g = &w->plant[i];
+        bool *has = &p->plant[g->plant];
+        /* The prize of a side level is not given by a main level. Who has it keeps it as long as the way to it is won. */
+        *has = d->plant[g->plant].start || (g->level ? comes(w, g->level, level) : *has && level >= g->after);
+    }
+}
+
+int progress_sides(const game_data *d, const progress *p, int world)
+{
+    int n = 0;
+    for (int i = 0; i < d->world[world].sides; i++) n += p->side[world][i];
+    return n;
+}
+
+void progress_set_sides(const game_data *d, progress *p, const progress *now, int world, bool won)
+{
+    const game_world *w = &d->world[world];
+    if (won && p->level[world] < w->levels) return;
+    bool none = !won && progress_sides(d, now, world) == w->sides;
+    for (int i = 0; i < w->sides; i++) p->side[world][i] = won || (!none && now->side[world][i]);
+    for (int i = 0; i < w->plants; i++) if (!w->plant[i].level) p->plant[w->plant[i].plant] = won || (!none && now->plant[w->plant[i].plant]) || d->plant[w->plant[i].plant].start;
 }
 
 int progress_skip_original(const game_data *d, progress *p)
@@ -147,6 +171,13 @@ static void read_player(const game_data *d, const json *player, const json *wish
             bool won = false;   /* a place with more than one level needs only one of them, as on the map */
             for (const json *l = places->first; l && !won; l = l->next) won = l->text && has(player, "levelProps", l->text, WON, wish, "levels");
             if (!won) break;
+        }
+        const json *sides = json_get(w->source, "sides");
+        n = n < 0 ? 0 : n;
+        int k = 0;
+        for (const json *side = sides ? sides->first : NULL; side && k < w->sides; side = side->next, k++) {
+            const json *ids = json_get(side, "ids");
+            for (const json *l = ids ? ids->first : NULL; l && !p->side[i][k]; l = l->next) p->side[i][k] = l->text && has(player, "levelProps", l->text, WON, wish, "levels");
         }
         snprintf(id, sizeof id, "%d", w->id);
         const json *wished = json_get(json_get(wish, "worlds"), id);
@@ -232,18 +263,18 @@ bool wish_save(const game_data *d, const progress *now, const progress *then)
         const game_world *w = &d->world[i];
         int n = then->level[i], at = 0;
         char id[16];
+        const json *list = json_get(w->source, "sides");
+        for (const json *side = list ? list->first : NULL; side && at < w->sides; side = side->next, at++) {
+            const json *ids = json_get(side, "ids");
+            if (then->side[i][at] != now->side[i][at]) for (const json *l = ids ? ids->first : NULL; l; l = l->next) if (l->text) wish_for(&levels, l->text, then->side[i][at]);
+        }
+        at = 0;
         if (n == now->level[i]) continue;
         snprintf(id, sizeof id, "%d", w->id);
         wish_for(&worlds, id, n >= 0);
-        const json *list = json_get(w->source, "levels");
+        list = json_get(w->source, "levels");
         for (const json *place = list ? list->first : NULL; place; place = place->next, at++)
             for (const json *l = place->first; l; l = l->next) if (l->text) wish_for(&levels, l->text, at < n);
-        /* Extra levels stay as they are, unless the way to them is closed now. */
-        list = json_get(w->source, "sides");
-        for (const json *side = list ? list->first : NULL; side; side = side->next) {
-            const json *ids = json_get(side, "ids");
-            if (json_number(side, "after", 0) > n) for (const json *l = ids ? ids->first : NULL; l; l = l->next) if (l->text) wish_for(&levels, l->text, false);
-        }
         list = json_get(w->source, "upgrades");
         for (const json *u = list ? list->first : NULL; u; u = u->next) wish_for(&upgrades, json_string(u, "id"), comes(w, (int)json_number(u, "level", 0), n));
     }

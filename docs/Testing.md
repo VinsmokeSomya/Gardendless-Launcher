@@ -36,7 +36,13 @@
 14. **Startup Mode:** Full Screen fills the screen from the start and stays so for 20 seconds; Windowed is a window.
 15. **Alt and Tab on the start screen:** Alt shows nothing, Tab a frame.
 
+16. **Side levels:** the tick on and off, Play, and the save has all 15 of Ancient Egypt with Squash, Dandelion and Pea Vine. Undo. Finish All Worlds with both answers.
+
 **Is the launcher installed on this PC for real? Then do not run its Setup for a test:** it would replace the owner's. Make one with another `AppId` and folder.
+
+## Tested for 1.2.1
+
+On December 27, 2026: 16, and all 45 plants compared with the prizes in the levels' files.
 
 ## Tested for 1.2.0
 

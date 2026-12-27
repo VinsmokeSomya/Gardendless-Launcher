@@ -10,15 +10,17 @@
 #include "Json.h"
 #include <windows.h>
 
-enum { MOST_WORLDS = 40, MOST_PLANTS = 512, MOST_GAINS = 24 };
+enum { MOST_WORLDS = 40, MOST_PLANTS = 512, MOST_GAINS = 24, MOST_SIDES = 96 };
 
-typedef struct { int plant, level; } gain;   /* a plant's place in `plant`, and the main level after which it comes; 0: behind an extra level */
+/* A plant's place in `plant`, and the main level after which it comes; 0: the prize of side level number `side`, behind main level `after`. */
+typedef struct { int plant, level, after, side; } gain;
 typedef struct {
     int id;
     wchar_t name[48];
     bool always;                             /* open from the start, as Ancient Egypt */
     int original;                            /* so many of its first main levels are from PvZ2 itself; 0: a new world */
-    int levels, plants, upgrades;
+    int levels, sides, plants, upgrades;     /* side levels are extra ones such as 20-1, and those of the plant quests */
+    int side_after[MOST_SIDES];              /* the main level that opens each */
     gain plant[MOST_GAINS];
     int upgrade[MOST_GAINS];                 /* the main level after which each comes */
     const json *source;
@@ -38,6 +40,7 @@ typedef struct {
 
 typedef struct {
     int level[MOST_WORLDS];                  /* the main levels won without a gap, or -1 for a locked world */
+    bool side[MOST_WORLDS][MOST_SIDES];      /* the side levels won */
     bool plant[MOST_PLANTS];
     long long coins, gems;
 } progress;
@@ -50,6 +53,11 @@ BYTE *data_pictures(const game_data *d, DWORD *size);
 
 /* Changes a world to so many levels won, with its plants: what comes on the way is unlocked, what comes later is not. */
 void progress_set_world(const game_data *d, progress *p, int world, int level);
+
+/* All side levels of a finished world, with their plants: won, or as they were in `now`, or none when all were won there. */
+void progress_set_sides(const game_data *d, progress *p, const progress *now, int world, bool won);
+/* How many of them are won. */
+int progress_sides(const game_data *d, const progress *p, int world);
 
 /* The levels of PvZ2 itself count as won. Later levels, new worlds, extra levels and quests stay, and nobody loses what is won already.
  * The number of worlds that changed. */

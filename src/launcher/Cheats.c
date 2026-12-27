@@ -27,7 +27,7 @@ enum { WIDTH = 640, HEIGHT = 448 };
 enum { WORLDS, PREMIUM, MONEY, PAGES };
 enum {
     ID_TABS = 100, ID_UNDO, ID_STATUS, ID_APPLY,
-    ID_LIST = 110, ID_NAME, ID_LOCKED, ID_OPEN, ID_FINISHED, ID_LEVEL, ID_LEVEL_TEXT, ID_COUNT, ID_PLANTS, ID_SKIP, ID_ALL, ID_ORIGINAL,
+    ID_LIST = 110, ID_NAME, ID_LOCKED, ID_OPEN, ID_FINISHED, ID_LEVEL, ID_LEVEL_TEXT, ID_COUNT, ID_PLANTS, ID_SKIP, ID_ALL, ID_ORIGINAL, ID_SIDES, ID_SIDES_COUNT, ID_SIDES_TEXT,
     ID_SEARCH = 130, ID_UNLOCK, ID_FREE_COUNT, ID_FREE,
     ID_MONEY = 140   /* coins from here on, gems 10 later: the field, the line below it, three buttons */
 };
@@ -77,13 +77,22 @@ static void show_worlds(void)
     else swprintf(text, 64, L"%d of %d", level, w->levels);
     SetWindowTextW(item(WORLDS, ID_LEVEL_TEXT), text);
     grid_plant cells[MOST_GAINS];
-    for (int i = 0; i < w->plants; i++) {
+    int n = 0;
+    for (int sides = 1; sides >= 0; sides--) for (int i = 0; i < w->plants; i++) {   /* what the tick gives stands right below it */
         const gain *g = &w->plant[i];
-        cells[i] = (grid_plant){ .picture = g->plant, .name = g_data->plant[g->plant].name, .on = g_then.plant[g->plant] };
-        if (g->level) swprintf(cells[i].note, 24, L"Level %d", g->level);
-        else wcscpy(cells[i].note, L"Extra Level");
-        plants += cells[i].on;
+        if ((g->level == 0) != (sides == 1)) continue;
+        cells[n] = (grid_plant){ .picture = g->plant, .name = g_data->plant[g->plant].name, .on = g_then.plant[g->plant] };
+        if (g->level) swprintf(cells[n].note, 24, L"Level %d", g->level);
+        else wcscpy(cells[n].note, L"Plant Quest");
+        plants += cells[n++].on;
     }
+    int won = progress_sides(g_data, &g_then, g_world);
+    CheckDlgButton(g_page[WORLDS], ID_SIDES, w->sides && won == w->sides);
+    if (level < w->levels && GetFocus() == item(WORLDS, ID_SIDES)) SetFocus(item(WORLDS, ID_LIST));   /* a gray tick may not keep the keyboard */
+    EnableWindow(item(WORLDS, ID_SIDES), w->sides && level >= w->levels);
+    swprintf(text, 64, L"%d of %d", won, w->sides);
+    SetWindowTextW(item(WORLDS, ID_SIDES_COUNT), text);
+    SetWindowTextW(item(WORLDS, ID_SIDES_TEXT), !w->sides ? L"This World Has No Side Levels" : level >= w->levels ? L"The Plant Quests, and Extra Levels Such as 20-1" : L"Win All Main Levels First");
     for (int i = 0; i < w->upgrades; i++) upgrades += level >= 0 && (w->upgrade[i] ? w->upgrade[i] <= level : level >= w->levels);
     if (w->upgrades) swprintf(text, 64, L"Plants: %d of %d   Upgrades: %d of %d", plants, w->plants, upgrades, w->upgrades);
     else swprintf(text, 64, L"Plants: %d of %d", plants, w->plants);
@@ -212,11 +221,14 @@ static void build_worlds(HWND p)
     SendMessageW(add(p, L"STATIC", L"", SS_NOPREFIX, 240, 10, 350, 24, ID_NAME), WM_SETFONT, (WPARAM)g_bold, FALSE);
     static const wchar_t *const states[3] = { L"&Locked", L"&Open", L"Fi&nished" };
     for (int i = 0; i < 3; i++) add(p, L"BUTTON", states[i], BS_AUTORADIOBUTTON | BS_PUSHLIKE | WS_TABSTOP | (i ? 0 : WS_GROUP), 240 + i * 82, 38, 76, 26, ID_LOCKED + i);
-    add(p, L"STATIC", L"Levels Won", WS_GROUP, 240, 76, 70, 20, -1);
-    add(p, TRACKBAR_CLASSW, L"Levels Won", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 306, 72, 222, 26, ID_LEVEL);
+    add(p, L"STATIC", L"Main Levels", WS_GROUP, 240, 76, 70, 20, -1);
+    add(p, TRACKBAR_CLASSW, L"Main Levels", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 306, 72, 222, 26, ID_LEVEL);
     add(p, L"STATIC", L"", SS_RIGHT, 530, 76, 60, 20, ID_LEVEL_TEXT);
-    add(p, L"STATIC", L"", 0, 240, 104, 350, 20, ID_COUNT);
-    plant_grid_create(p, S(240), S(126), S(352), S(212), ID_PLANTS, 2, false, g_font);
+    add(p, L"BUTTON", L"&Win the Side Levels Too", BS_CHECKBOX | WS_TABSTOP, 240, 102, 280, 20, ID_SIDES);
+    add(p, L"STATIC", L"", SS_RIGHT, 530, 104, 60, 20, ID_SIDES_COUNT);
+    add(p, L"STATIC", L"", SS_NOPREFIX, 257, 122, 334, 20, ID_SIDES_TEXT);
+    add(p, L"STATIC", L"", 0, 240, 146, 350, 20, ID_COUNT);
+    plant_grid_create(p, S(240), S(168), S(352), S(170), ID_PLANTS, 2, false, g_font);
 }
 
 static void build(void)
@@ -311,6 +323,30 @@ static void saved(bool ok)
     if (ok) { EnableWindow(GetDlgItem(g_self, ID_UNDO), TRUE); EnableWindow(GetDlgItem(g_self, ID_APPLY), FALSE); }
 }
 
+/* Many players want to keep the side levels to play, so this asks. */
+static void finish_all(void)
+{
+    static const TASKDIALOG_BUTTON buttons[2] = { { 101, L"&Main Levels Only" }, { 102, L"&Side Levels Too" } };
+    static bool given[MOST_PLANTS];
+    int sides = 0, plants = 0, answer = 0;
+    wchar_t text[200];
+    memset(given, 0, sizeof given);
+    for (int i = 0; i < g_data->worlds; i++) {
+        const game_world *w = &g_data->world[i];
+        sides += w->sides;
+        for (int k = 0; k < w->plants; k++) if (!w->plant[k].level && !given[w->plant[k].plant]) { given[w->plant[k].plant] = true; plants++; }
+    }
+    swprintf(text, 200, L"There Are Also %d Side Levels, with %d Plants. You Can Leave Them to Play Yourself.", sides, plants);
+    TASKDIALOGCONFIG c = { .cbSize = sizeof c, .hwndParent = g_self, .dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW | TDF_ALLOW_DIALOG_CANCELLATION, .pszWindowTitle = LAUNCHER_NAME,
+        .pszMainInstruction = L"Finish All Worlds?", .pszContent = text, .dwCommonButtons = TDCBF_CANCEL_BUTTON, .cButtons = 2, .pButtons = buttons, .nDefaultButton = 101 };
+    if (FAILED(TaskDialogIndirect(&c, &answer, NULL, NULL)) || answer < 101) return;
+    for (int i = 0; i < g_data->worlds; i++) {
+        progress_set_world(g_data, &g_then, i, g_data->world[i].levels);
+        if (answer == 102) progress_set_sides(g_data, &g_then, &g_now, i, true);
+    }
+    changed();
+}
+
 static void command(int id, int code)
 {
     const game_world *w = &g_data->world[g_world];
@@ -333,7 +369,8 @@ static void command(int id, int code)
     case ID_OPEN: if (level < 0 || level >= w->levels) progress_set_world(g_data, &g_then, g_world, 0); changed(); return;
     case ID_FINISHED: progress_set_world(g_data, &g_then, g_world, w->levels); changed(); return;
     case ID_SKIP: progress_set_world(g_data, &g_then, g_world, level + 1); changed(); return;
-    case ID_ALL: for (int i = 0; i < g_data->worlds; i++) progress_set_world(g_data, &g_then, i, g_data->world[i].levels); changed(); return;
+    case ID_SIDES: progress_set_sides(g_data, &g_then, &g_now, g_world, progress_sides(g_data, &g_then, g_world) < w->sides); changed(); return;
+    case ID_ALL: finish_all(); return;
     case ID_ORIGINAL:
         if (!ask_skip(g_self, g_data, &g_then)) return;
         changed();

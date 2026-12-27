@@ -19,22 +19,31 @@ Only what comes next, and what somebody must know to go on. What is done is in [
 
 Mods from other people: add, remove, on and off. They need the F9 manager (GP-Next), which has no license, so the player gets it from its maker.
 
-## Idea: a Toolbox (1.1.0, Not Decided)
+## A Toolbox (1.1.0)
 
-The owner thinks about it (December 27, 2026). Nothing is built. The draft is `build/mockup/toolbox.html` in the PvZ2 project on the owner's PC.
+A page Toolbox in Options opens a window of its own, which can be minimized, maximized and closed, with five parts from the makers' [website](https://pvzge.com/en/useful-tool/): Level Editor,
+Keybind Editor, Plant Decoding Assistant, Save Editor, and the [Almanac](https://pvzge.com/en/almanac/). The cheat window stays as it is and is not mixed with the Save Editor. The draft is
+`build/mockup/toolbox.html` in the PvZ2 project on the owner's PC.
 
-| | What we know |
-|---|---|
-| **What** | A page Toolbox in Options. It opens a window of its own, which can be minimized, maximized and closed, with four tools of the makers' [website](https://pvzge.com/en/useful-tool/): Level Editor, Keybind Editor, Plant Decoding Assistant and Save Editor. Not the Plant Matcher |
-| **Cheat window** | Stays as it is. The Save Editor is for save files, and the two are not mixed |
-| **Their code** | [pvzg_site](https://github.com/Gzh0821/pvzg_site), Apache 2.0, in `src/components/`: Vue and TypeScript. We keep the license and name them in `NOTICE`. No ads and no tracking |
-| **Game version** | Their data is for 0.16.44 now. Commit `eed6690` has the data for 0.16.31 |
-| **How** | The window in C, the tools in WebView2, which is part of Windows 11 |
-| **Pictures** | From the player's game, not in our download. For plants this works already; zombies and board objects are not tested. What is missing there could be downloaded once from the website |
-| **Fast and light** | Loaded only when it is opened, only the pictures that are seen, asleep when minimized, all memory given back when closed |
+| | Step | State |
+|---|---|---|
+| **1** | Trial: get everything from the game, the Level Editor in a window, Save and Play | Done on December 27, 2026; it works. The trial is in `build/trial` on the owner's PC |
+| **2** | The page in Options, the window, and Get Ready | Waits for the owner's yes |
+| **3** | The four tools, each tested in the real game | |
+| **4** | The Almanac | |
+| **5** | Test everything, release 1.1.0 | Only when the owner says so |
 
-First a trial with the Level Editor alone: does it run without internet, do the pictures come from the game, and can Save and Play start the game with the level? It measures the opening time, the memory
-and the size of the download. It needs the game, the WebView2 files from Microsoft and the npm packages of the tools.
+What the trial showed, with Gardendless 0.16.31:
+
+- **Their code:** [pvzg_site](https://github.com/Gzh0821/pvzg_site), Apache 2.0, in `src/components/`. The Level Editor needs nothing of the website around it. Its data are JSON files that a small build plugin
+  takes from the player's game instead.
+- **Lists:** 40 lists of the game (`cc.resources`, `json/`) are the same as theirs. The endless worlds are the levels `<world>_dangerroom`, the boss templates are levels too, and their own script makes the board objects.
+  Only the small `specials/options.json` is still theirs.
+- **Pictures:** 236 plants and 388 zombies from the two sheets `SeedPacker`; 50 objects and the lawns with a hidden camera. Still to do: the planks of Pirate Seas, the lawn of Aerial Fortress, and nine weapon racks that look the same.
+  The moving plants of the Almanac are in the game too.
+- **Save and Play:** `LevelPlay.levelData = level.objects`, then `KeyListener.darken()` and `KeyListener.GoToGame([level.objects])`.
+- **Get Ready, never while somebody plays:** a broken part stops the game's drawing loop. So the pictures are taken once, in a start of the game of its own, about 45 seconds. An error there must only leave out that part.
+- **Numbers:** visible after 1.2 to 1.6 seconds, 170 to 250 MB of memory while open, nothing left after closing. It adds about 1 MB to our download.
 
 ## Decided
 

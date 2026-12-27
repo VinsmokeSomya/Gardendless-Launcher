@@ -1,6 +1,6 @@
 # Rulebook
 
-**Version 1.1.0** · December 27, 2026
+**Version 1.2.0** · December 27, 2026
 
 How this project is kept going: what to do when the game gets a new version, and the standards that never change. It is for everyone who works here,
 people and AI agents. The same rules hold in our other project, PvZ2 for Windows.
@@ -24,7 +24,8 @@ Always in this order. Do not start with step 4.
 
 ### When the Owner Says "Check for Updates"
 
-Check all of these, every time, and only read.
+Check all of these, every time, and only read. **[Last Checked](docs/Last%20Checked.md) says where to begin:** up to where we have read, and when. Afterwards, write the new
+points and dates there.
 
 | | What to check | Where | If there is something new |
 |---|---|---|---|
@@ -128,6 +129,7 @@ Each line cost us time once.
 |---|---|---|
 | 1.0.0 | December 26, 2026 | The first version |
 | 1.1.0 | December 27, 2026 | What to check when the owner says "check for updates" |
+| 1.2.0 | December 27, 2026 | The page Last Checked: up to where we have read |
 
 **The history folder:** [docs/History/](docs/History/) has one page for every version of the launcher, for us and the next AI agent: In Short, What We
 Built, Problems We Solved, What We Decided, What Is Not Tested. The [release notes](docs/Release%20Notes/README.md) are for players and only a few

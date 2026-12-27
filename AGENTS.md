@@ -18,7 +18,7 @@ src/look/                what runs inside the game: the new look, what changes t
 src/toolbox/             the page of the Toolbox, around the makers' own tools
 scripts/                 the build, the Setup, the release, and the check for new versions
 tests/                   all tests
-docs/                    Architecture, Testing, New Game Version, Releasing, Release Notes/, History/
+docs/                    Architecture, Testing, New Game Version, Last Checked, Releasing, Release Notes/, History/
 build/                   on a developer's PC only
 ```
 

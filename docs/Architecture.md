@@ -72,8 +72,8 @@ The makers of the game have tools on their [website](https://pvzge.com/en/useful
 - **Save Editor.** Use and Play makes the whole save a wish, as if an old copy is brought back, so the game keeps a copy of the one before. It asks first when the save
   is from a file, when somebody has played since it was opened, and when changes from the cheat window still wait. It has nothing else to do with the cheat window.
 - **Almanac.** The makers' website has a page for each plant and zombie; `Website.ts` stands in for that website. The moving plants are the game's own figures: a skeleton, a
-  map of its parts and their picture, which Get Ready copies as they are. Peas, suns and the like are cut out of larger sheets, and so are the icons. The buttons have words,
-  because the pictures on them belong to the website. Zombies do not move there either.
+  map of its parts and their picture, which Get Ready copies as they are. Peas, suns and the like are cut out of larger sheets, and so are the icons and
+  the pictures on the buttons. Zombies do not move there either.
 - **Save and Play** saves the level, starts the game with the player's own save, and hides the Toolbox until the game ends. While the title gets brighter, the
   game ignores every wish to go somewhere, so `Level.js` waits until it is over, and tries again when the game has not moved.
 

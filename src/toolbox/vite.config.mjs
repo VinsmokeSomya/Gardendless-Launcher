@@ -36,10 +36,15 @@ function almanac(code, file, id) {
     ['app.ticker.add(ticker => {', 'app.ticker.maxFPS = 30;\n    app.ticker.add(ticker => {']);
   if (name === 'plant-animation-effects.js') return swap(['factory.parseDragonBonesData(lightSkeleton, key);', 'factory.parseDragonBonesData(light[0], key);'], ['factory.parseTextureAtlasData(lightAtlas, texture, key);', 'factory.parseTextureAtlasData(light[1], texture, key);'],
     ['createPlantFoodLight(PIXI, factory, stage, image, position, scale) {', 'createPlantFoodLight(PIXI, factory, stage, light, position, scale) {\n  const image = light[2];']);
-  // Words instead of the pictures on their buttons.
-  if (name === 'PlantAnimation.vue') return code.replace(/<img :src="controlsPath \+ 'change-form\.png'" alt="">/, '{{ labels.nextForm }}').replace(/<img :src="controlsPath \+ 'costume-roller\.png'" alt="">/, '{{ labels.nextCostume }}')
-    .replace(/<img :src="controlsPath \+ 'scene-ship\.webp'" alt="">/, '{{ labels.background }}').replace(/<img :src="(controlsPath|clipControls)[^>]*>/g, '').replace(/url\('\/assets\/almanac-animation[^)]*\)[^;]*;/g, 'none;');
-  if (name === 'AlmanacEntityPage.vue') return code.replace(/<img\s+:src="showAnimation \? [^>]*>/, '{{ modeAction }}');
+  // The pictures on their buttons: the game has the same ones, or some that say the same.
+  if (name === 'PlantAnimation.vue' || name === 'AlmanacEntityPage.vue') {
+    const same = { attack: 'stat/DAMAGE', block: 'stat/TOUGHNESS', freeze: 'family/Cold' }, wiki = { 'Special2I': 'stat/SPECIAL', 'Fila-mint_familyicon': 'family/Electricity', 'Appease-mint_familyicon': 'family/Peashooter' };
+    return code.replace(/controlsPath \+ '([\w-]+)\.(?:png|webp)'/g, (_, button) => `controlsPath + '${same[button] ?? `control/${button}`}.webp'`)
+      .replace("const controlsPath = '/assets/almanac-animation/controls/';", "const controlsPath = 'https://game.toolbox.example/image/';")
+      .replace(/\/assets\/almanac-animation\/controls\/(\w+)\.webp(?=')/g, (all, button) => button === 'action' ? all : `https://game.toolbox.example/image/control/${button}.webp`)
+      .replace(/\/assets\/wikicon\/([\w-]+)\.webp(?=')/g, (_, icon) => `https://game.toolbox.example/image/${wiki[icon]}.webp`)
+      .replace('class="form-cycle" :aria-label="formLabel"', 'class="form-cycle" :aria-label="formLabel" :title="formLabel"');
+  }
   return code;
 }
 
@@ -95,7 +100,9 @@ const theirs = {
     return code;
   },
   // The licenses of all packages that are really in the page.
-  generateBundle() {
+  generateBundle(_, bundle) {
+    // The ring around their buttons is a picture on their website; Toolbox.css draws one.
+    for (const file of Object.values(bundle)) if (file.fileName.endsWith('.css')) file.source = String(file.source).replace(/url\([^)]*action-ring\.webp['"]?\)[^,;}]*,?/g, '');
     const packages = new Set([...this.getModuleIds()].map(id => /.*[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+/.exec(id)?.[0]).filter(Boolean));
     const texts = [...packages].sort().map(folder => {
       const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, 'utf8')), file = readdirSync(folder).find(f => /^licen[sc]e/i.test(f));

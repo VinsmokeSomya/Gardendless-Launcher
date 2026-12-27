@@ -155,6 +155,24 @@
         for (const frame of plants.bgSprites) if (frame) picture(`image/almanac/backgrounds/${frame.name}.webp`, cutOut(frame), .85);
     }
 
+    // The pictures on the buttons of a moving plant. The game has them in many places.
+    async function readButtons() {
+        const FRAMES = { 'change-form': 'BeghouledShuffleUp', coin: 'CoinIcon', 'costume-roller': 'costume_roller', play: 'DeltaArrow', preview: 'DecksIcon', 'reset-food': 'ReloadMemoryCards', 'scene-ship': 'shipIcon' };
+        const SHEETS = { butter: 'butter', 'plant-food': 'plantFoodIcon', 'watering-can': 'water_pour/bucket' };
+        const send = (name, canvas) => canvas ? picture(`image/control/${name}.webp`, canvas, .9) : failed.push(`button ${name}`);
+        await new Promise(done => cc.resources.loadScene('zenGardenScene', done));
+        for (const [name, frame] of Object.entries(FRAMES)) { const found = loaded(cc.SpriteFrame, f => f.name === frame); send(name, found && cutOut(found)); }
+        for (const [name, path] of Object.entries(SHEETS)) {
+            let part;
+            const atlas = loaded(cc.js.getClassByName('dragonBones.DragonBonesAtlasAsset'), a => a.texture && (part = JSON.parse(a.atlasJson).SubTexture.find(p => p.name === path)));
+            send(name, atlas && cutOut({ rect: part, texture: atlas.texture }));
+        }
+        const vase = await load('vases/TutorialZombieVASE', cc.Prefab), from = displays(vase).map(sheet).find(s => s.figures.some(f => f.name === 'Sun'));
+        const canvas = Object.assign(document.createElement('canvas'), { width: 214, height: 214 }), pen = canvas.getContext('2d');
+        pen.translate(107, 107);
+        send('sun', from && drawFigure(pen, from, 'Sun', 'Normal') && canvas);
+    }
+
     function cutOut({ rect, rotated, texture }) {
         const canvas = Object.assign(document.createElement('canvas'), { width: rect.width, height: rect.height }), pen = canvas.getContext('2d');
         if (rotated) { pen.translate(0, rect.height); pen.rotate(-Math.PI / 2); pen.drawImage(texture.image.data, rect.x, rect.y, rect.height, rect.width, 0, 0, rect.height, rect.width); }
@@ -336,6 +354,7 @@
         const step = by => () => { at += by; if (at % 25 < by) tell({ kind: 'progress', at, of }); };
         await readCards(lists, step(1));
         await readIcons();
+        await readButtons();
         game.figures = await readFigures(lists, step(3));
         await readObjects(lists, step(5));
         tell({ kind: 'file', path: 'Lists.js', text: `globalThis.GAME = ${JSON.stringify(game)};` });

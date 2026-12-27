@@ -23,6 +23,9 @@
 7. **An untested version** of the game: Not Tested, and the way back.
 8. **Setup:** install, update from the version before, a changed `Update.txt`, a damaged Setup, Setup while the launcher is open, uninstall. Settings and old copies stay.
 9. **Portable:** everything is in `Data` beside the program, and the update button opens the page.
+10. **Toolbox:** Get Ready as a new player, Cancel, and closing in the middle: no game window is ever seen, and no game is left running. Save, Save As, Open, a broken
+    file, a new level after a saved one: no other file is overwritten. Save and Play: the level starts, and the Toolbox comes back after the game.
+    Without WebView2, and without the game: a clear message.
 
 ## Tested for 1.0.0
 

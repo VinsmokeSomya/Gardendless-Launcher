@@ -1,17 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* What the launcher's windows share. */
 #pragma once
+#include "../game/Json.h"
 #include "../game/Settings.h"
 #include "../game/Versions.h"
 
 #define LAUNCHER_NAME L"Gardendless Launcher"
 
-enum { IDR_LOGO = 10, IDR_LOOK = 11, IDR_SAVE = 12, IDI_LAUNCHER = 1 };
+enum { IDR_LOGO = 10, IDR_LOOK, IDR_SAVE, IDR_READ, IDR_LEVEL, IDI_LAUNCHER = 1 };
 
 extern settings g_settings;
 extern wchar_t g_game[MAX_PATH];    /* PvZ2_GE.exe, or "" */
 extern wchar_t g_version[24];       /* the game's */
 
+/* Adds one of our scripts for the game, from the resources. */
+void launcher_script(text_buffer *to, int id);
 /* Looks for the game again and shows what was found. */
 void launcher_refresh(void);
 /* Asks for the game's folder. False: cancelled, or it has no game, which the player has been told. */

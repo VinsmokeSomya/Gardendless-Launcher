@@ -16,5 +16,13 @@ void settings_load(settings *s);
 bool settings_save(const settings *s);
 /* The folder with settings.ini and the launcher's log, made when it is missing. */
 const wchar_t *settings_folder(void);
-/* One line in the launcher's log. */
+/* The same for what is large and can be made again: downloads, and what the Toolbox took from the game. It is not in the roaming folder. */
+const wchar_t *cache_folder(void);
+/* A whole file, with a zero behind it; free it. NULL: not there, or larger than 64 MB. */
+char *read_file(const wchar_t *path, size_t *length);
+/* All or nothing: half a file never takes the place of a good one. */
+bool write_file(const wchar_t *path, const char *text, size_t length);
+/* The Toolbox is a program of its own and has its own log. */
+void log_to(const wchar_t *name);
+/* One line in the log. */
 void log_line(const wchar_t *format, ...);

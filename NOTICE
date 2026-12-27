@@ -8,3 +8,10 @@ Not covered by the Apache License of this project:
 - logo/logo.png and logo/icon.png belong to the makers of PvZ2 Gardendless (https://pvzge.com). They only show which game this launcher is for.
 - The game itself is not in this repository or in our downloads. The launcher gets it from its makers' own page, and takes the pictures and names
   of the plants from the copy on the player's PC.
+
+Inside our program, but not in this repository:
+
+- The tools in the Toolbox are by the makers of PvZ2 Gardendless: https://github.com/Gzh0821/pvzg_site, Apache License 2.0. We changed them: the lists come from
+  the player's game, and Open, Save, and Save and Play are ours.
+- The packages that these tools need. Their names and licenses are in Licenses.txt, which is part of the program.
+- WebView2Loader.dll, Copyright (C) Microsoft Corporation, under its BSD license, which is in Licenses.txt too.

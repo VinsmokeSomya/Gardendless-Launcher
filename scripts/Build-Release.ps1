@@ -3,7 +3,7 @@
 #
 #   .\scripts\Build-Release.ps1
 #
-# It needs the compiler in the PATH (CONTRIBUTING.md) and Inno Setup: in build\toolchain\innosetup, in its usual folder, or named by $env:ISCC.
+# It needs the compiler in the PATH, Git and Node.js (CONTRIBUTING.md), and Inno Setup: in build\toolchain\innosetup, in its usual folder, or named by $env:ISCC.
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $version = (Get-Content "$repo\VERSION" -Raw).Trim()
@@ -18,6 +18,7 @@ function Invoke-Tool([string]$Tool, [string[]]$Values) {
 }
 Push-Location $repo
 try {
+    & "$repo\scripts\build\Build-Toolbox.ps1" | Out-Host
     Invoke-Tool cmake @('--preset', 'x64')
     Invoke-Tool cmake @('--build', '--preset', 'x64')
     Invoke-Tool ctest @('--test-dir', 'build\x64', '--output-on-failure')

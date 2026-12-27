@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* The Options window. Nothing counts before OK, except what is done with the saves. */
 #include "Launcher.h"
+#include "Toolbox.h"
 #include "Updates.h"
 #include "../game/FindGame.h"
 #include "../game/SaveFile.h"
@@ -10,8 +11,13 @@
 #include <stdlib.h>
 
 enum { WIDTH = 640, HEIGHT = 363 };
-enum { GAME, MODS, SAVES, ABOUT, PAGES };
-enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID, ID_CHECK, ID_NEWEST, ID_BETAS, ID_ORIGINAL, ID_CHEATS_SAID };
+enum { GAME, MODS, TOOLS, SAVES, ABOUT, PAGES };
+enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID, ID_CHECK, ID_NEWEST, ID_BETAS, ID_ORIGINAL, ID_CHEATS_SAID, ID_TOOL = 140 };
+
+/* The names are those of src/toolbox/Shell.vue. */
+static const struct { const wchar_t *id, *name, *text; } tools[] = {
+    { L"level", L"Level Editor", L"Build Your Own Levels: Board, Waves and Plants. Save and Play Starts the Game with Them." },
+};
 
 static HWND g_self, g_page[PAGES];
 static HFONT g_font, g_bold;
@@ -96,7 +102,7 @@ static void saves_command(int id)
 
 static void build(void)
 {
-    static const wchar_t *const names[PAGES] = { L"Game", L"Cheats and Mods", L"Saves", L"About" };
+    static const wchar_t *const names[PAGES] = { L"Game", L"Cheats and Mods", L"Toolbox", L"Saves", L"About" };
     g_font = launcher_font(g_self, 12, FW_NORMAL);
     g_bold = launcher_font(g_self, 12, FW_SEMIBOLD);
     HWND tabs = add(g_self, WC_TABCONTROLW, L"", WS_TABSTOP, 12, 10, WIDTH - 24, HEIGHT - 62, ID_TABS);
@@ -128,6 +134,16 @@ static void build(void)
     add(p, L"BUTTON", L"Our &New Look", BS_AUTOCHECKBOX | WS_TABSTOP, 314, 38, 270, 20, ID_LOOK);
     add(p, L"STATIC", L"The New Settings Page, the Scroll Bar, the \"i\" Button and the Power Button.", 0, 331, 60, 255, 40, -1);
     CheckDlgButton(p, ID_LOOK, g_settings.look);
+
+    p = g_page[TOOLS];
+    add(p, L"STATIC", L"Tools by the Makers of PvZ2 Gardendless, in a Window of Their Own. They Work without Internet.", 0, 14, 12, 570, 20, -1);
+    for (int i = 0; i < (int)ARRAYSIZE(tools); i++) {
+        int y = 40 + i * 42;
+        add(p, L"STATIC", L"", SS_ETCHEDHORZ, 14, y, 578, 2, -1);
+        SendMessageW(add(p, L"STATIC", tools[i].name, 0, 14, y + 6, 470, 16, -1), WM_SETFONT, (WPARAM)g_bold, FALSE);
+        add(p, L"STATIC", tools[i].text, SS_ENDELLIPSIS, 14, y + 22, 480, 16, -1);
+        add(p, L"BUTTON", L"Open", WS_TABSTOP, 508, y + 9, 84, 26, ID_TOOL + i);
+    }
 
     p = g_page[SAVES];
     add(p, L"STATIC", L"Before Every Change, the Launcher Keeps a Copy of Your Save. Here You Can Bring One Back.", 0, 14, 12, 570, 20, -1);
@@ -165,6 +181,7 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_CHEATS: cheats_open(h); return 0;
+        case ID_TOOL: case ID_TOOL + 1: case ID_TOOL + 2: case ID_TOOL + 3: case ID_TOOL + 4: toolbox_open(h, tools[LOWORD(wp) - ID_TOOL].id); return 0;
         case ID_ORIGINAL: if (cheats_skip_original(h)) SetDlgItemTextW(g_page[MODS], ID_CHEATS_SAID, L"Saved. Press Play to Use It. Undo Is in the Cheat Window."); return 0;
         case ID_CHECK: SetDlgItemTextW(g_page[GAME], ID_NEWEST, L"Checking..."); EnableWindow(GetDlgItem(g_page[GAME], ID_CHECK), FALSE); launcher_ask_versions(true); return 0;
         case ID_BACK: case ID_EXPORT: case ID_IMPORT: saves_command(LOWORD(wp)); return 0;

@@ -15,3 +15,8 @@ enum {
  * to `hear`, on that thread and sometimes twice. The game ends when this process ends: only we hold the other end of its pipe. */
 typedef void (*hear_message)(const char *message, size_t length);
 bool start_game(const wchar_t *program, const char *script, hear_message hear, HWND window, UINT message);
+
+/* The same, but nobody sees or hears it, and its save is in `folder`, not the player's. There is no GAME_SHOWN. One at a time. */
+bool start_quiet_game(const wchar_t *program, const wchar_t *folder, const char *script, hear_message hear, HWND window, UINT message);
+/* Ends the quiet one at once; GAME_ENDED comes when it is gone. */
+void stop_quiet_game(void);

@@ -3,6 +3,7 @@
 #include <shlobj.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 const wchar_t *settings_folder(void)
 {
@@ -19,6 +20,21 @@ const wchar_t *settings_folder(void)
         else if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_RoamingAppData, 0, NULL, &roaming))) swprintf(folder, MAX_PATH, L"%ls\\Gardendless Launcher", roaming);
         CoTaskMemFree(roaming);
     }
+    CreateDirectoryW(folder, NULL);
+    return folder;
+}
+
+const wchar_t *cache_folder(void)
+{
+    static wchar_t folder[MAX_PATH];
+    if (*folder) return folder;
+    PWSTR local = NULL;
+    wchar_t mark[MAX_PATH + 32];
+    swprintf(mark, MAX_PATH + 32, L"%ls\\..\\portable", settings_folder());
+    bool ours = GetEnvironmentVariableW(L"GARDENDLESS_LAUNCHER_DATA", NULL, 0) || GetFileAttributesW(mark) != INVALID_FILE_ATTRIBUTES;
+    if (!ours && SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &local))) swprintf(folder, MAX_PATH, L"%ls\\Gardendless Launcher", local);
+    else wcscpy(folder, settings_folder());
+    CoTaskMemFree(local);
     CreateDirectoryW(folder, NULL);
     return folder;
 }
@@ -53,6 +69,38 @@ bool settings_save(const settings *s)
            WritePrivateProfileStringW(L"mods", L"look", s->look ? L"1" : L"0", file);
 }
 
+char *read_file(const wchar_t *path, size_t *length)
+{
+    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    LARGE_INTEGER size;
+    char *text = NULL;
+    DWORD n = 0;
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    if (GetFileSizeEx(h, &size) && size.QuadPart < 64 << 20 && (text = malloc((size_t)size.QuadPart + 1))) {
+        if (ReadFile(h, text, (DWORD)size.QuadPart, &n, NULL) && n == size.QuadPart) { text[n] = 0; *length = n; }
+        else { free(text); text = NULL; }
+    }
+    CloseHandle(h);
+    return text;
+}
+
+/* A full disk or a power cut must not leave half a file in the place of a good one. */
+bool write_file(const wchar_t *path, const char *text, size_t length)
+{
+    wchar_t fresh[MAX_PATH + 80];
+    swprintf(fresh, MAX_PATH + 80, L"%ls.new", path);
+    HANDLE h = CreateFileW(fresh, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD n = 0;
+    bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, text, (DWORD)length, &n, NULL) && n == length && FlushFileBuffers(h);
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    ok = ok && MoveFileExW(fresh, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (!ok) { log_line(L"could not write %ls, error %lu", path, GetLastError()); DeleteFileW(fresh); }
+    return ok;
+}
+
+static const wchar_t *g_log = L"launcher.log";
+void log_to(const wchar_t *name) { g_log = name; }
+
 void log_line(const wchar_t *format, ...)
 {
     static SRWLOCK lock = SRWLOCK_INIT;
@@ -70,7 +118,7 @@ void log_line(const wchar_t *format, ...)
     int bytes = WideCharToMultiByte(CP_UTF8, 0, text, n + m, out, sizeof out - 2, NULL, NULL);
     out[bytes++] = '\r';
     out[bytes++] = '\n';
-    swprintf(file, MAX_PATH + 16, L"%ls\\launcher.log", settings_folder());
+    swprintf(file, MAX_PATH + 16, L"%ls\\%ls", settings_folder(), g_log);
     AcquireSRWLockExclusive(&lock);
     HANDLE h = CreateFileW(file, started ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, NULL, started ? OPEN_ALWAYS : CREATE_ALWAYS, 0, NULL);
     if (h != INVALID_HANDLE_VALUE) { DWORD done; WriteFile(h, out, (DWORD)bytes, &done, NULL); CloseHandle(h); started = true; }

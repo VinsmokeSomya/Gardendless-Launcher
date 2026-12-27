@@ -37,6 +37,10 @@ Launcher ── starts ──> PvZ2_GE.exe --remote-debugging-pipe
 | `src/game/Json.c` | A small reader for JSON |
 | `src/look/Save.js` | Runs before the game's own code: grants the wishes, and sends the save, the worlds, the plants and their pictures |
 | `src/look/Look.js` | The look. The switches follow the color that the game gives each setting's row |
+| `src/launcher/Toolbox.c` | The window of the Toolbox, its files, and Get Ready |
+| `src/toolbox/` | Our frame around the makers' tools: a page in TypeScript and Vue, built by `scripts/build/Build-Toolbox.ps1` |
+| `src/look/Read.js` | Get Ready: reads lists, levels and pictures from the game |
+| `src/look/Level.js` | Save and Play: starts the level from the editor |
 
 ## The Save
 
@@ -50,3 +54,24 @@ plants and worlds. It has no checksum.
 - Before that, the old save goes into `Old Saves`, in the format of the game's own Export.
 - The game writes to the disk a few seconds after a change. So the launcher keeps the wish for ten seconds more. Each wish has a number, and the save
   remembers the last one, so none is granted twice.
+
+## The Toolbox
+
+The makers of the game have tools on their [website](https://pvzge.com/en/useful-tool/), under Apache 2.0. We show them in a window of our own, without internet.
+
+- **A process of its own.** Options starts the same program with `--toolbox=level`. When its window is closed, all of its memory is free again. A second
+  start shows the window that is open.
+- **C is the frame, WebView2 shows the page.** WebView2 is the part of Windows that shows web pages inside programs. The page is in our program and is
+  unpacked into the cache. It may load only its own files and those from the game, nothing from the internet.
+- **Their code is not in our repo**, because lists of the game are among it. The build gets it at a fixed commit and leaves those lists out.
+- **Get Ready** fills them in, once for each version of the game: it starts the game without a window or sound and with a save folder of its own, and `Read.js`
+  sends the lists, the levels and the pictures. That takes about 50 seconds. A broken part stops the game's drawing loop, so this never happens while
+  somebody plays, and a picture that fails is only left out.
+- **Save and Play** saves the level, starts the game with the player's own save, and hides the Toolbox until the game ends. While the title gets brighter, the
+  game ignores every wish to go somewhere, so `Level.js` waits for that.
+
+| Folder | What is in it |
+|---|---|
+| `%LOCALAPPDATA%\Gardendless Launcher\Toolbox` | The page, and what was read from the game. It can be deleted at any time |
+| `%APPDATA%\Gardendless Launcher\Levels` | The player's levels, unless another folder was chosen |
+| `%APPDATA%\Gardendless Launcher\Toolbox` | The browser's data: the level that was not saved yet, and the editor's settings |

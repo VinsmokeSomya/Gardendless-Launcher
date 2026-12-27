@@ -59,21 +59,10 @@ bool download_text(const wchar_t *url, text_buffer *text)
 
 /* ------------------------------------------------------------------ the file */
 
-/* Not in the roaming folder: this can be more than a gigabyte. */
 static const wchar_t *folder(void)
 {
     static wchar_t path[MAX_PATH + 32];
-    if (*path) return path;
-    PWSTR local = NULL;
-    wchar_t mark[MAX_PATH + 32];
-    swprintf(mark, MAX_PATH + 32, L"%ls\\..\\portable", settings_folder());
-    if (!testing() && GetFileAttributesW(mark) == INVALID_FILE_ATTRIBUTES && SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &local)))
-        swprintf(path, MAX_PATH + 32, L"%ls\\Gardendless Launcher", local);
-    else wcscpy(path, settings_folder());
-    CoTaskMemFree(local);
-    CreateDirectoryW(path, NULL);
-    wcscat(path, L"\\Downloads");
-    CreateDirectoryW(path, NULL);
+    if (!*path) { swprintf(path, MAX_PATH + 32, L"%ls\\Downloads", cache_folder()); CreateDirectoryW(path, NULL); }
     return path;
 }
 

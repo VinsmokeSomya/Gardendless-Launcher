@@ -12,9 +12,10 @@ runs inside the game is JavaScript.
 VERSION                  our version, separate from the game's
 game/                    the version of the game we tested: its link, size and checksum
 logo/                    the game's logo and icon, the only pictures that are not ours
-src/launcher/            the windows: start screen, Options, cheats, updates
+src/launcher/            the windows: start screen, Options, cheats, updates, Toolbox
 src/game/                finds, downloads and starts the game, and keeps copies of the save
-src/look/                what runs inside the game: the new look, and what changes the save
+src/look/                what runs inside the game: the new look, what changes the save, what reads the game for the Toolbox
+src/toolbox/             the page of the Toolbox, around the makers' own tools
 scripts/                 the build, the Setup, the release, and the check for new versions
 tests/                   all tests
 docs/                    Architecture, Testing, New Game Version, Releasing, Release Notes/, History/

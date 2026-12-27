@@ -15,7 +15,7 @@ The game is in none of them.
 
 1. Raise `VERSION`. An update must have a higher version than the installed one. Never use a version twice.
 2. Write `docs/Release Notes/<version>.md` in players' words, and finish `docs/History/<version>.md`. The version is in `README.md` too.
-3. Run `.\scripts\Check-Repo.ps1`, commit, and build both packages with `.\scripts\Build-Release.ps1`. It needs the compiler and Inno Setup
+3. Run `.\scripts\Check-Repo.ps1`, commit, and build both packages with `.\scripts\Build-Release.ps1`. It needs the compiler, Git, Node.js and Inno Setup
    ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 4. Test the packages: install, Play, update from the version before, uninstall.
 5. Sign the update file: `.\scripts\release\Make-Update-File.ps1 -Notes "One Line in Title Case."`
@@ -37,5 +37,5 @@ never print the other half or put it into the repository: installed launchers ac
 
 ## Uninstalling
 
-It asks whether to delete the old copies of the save and the settings too, with No as the main button. A silent uninstall keeps them. The save that the player uses is the
+It asks whether to delete the player's levels, the old copies of the save and the settings too, with No as the main button. A silent uninstall keeps them. The save that the player uses is the
 game's own and is never touched.

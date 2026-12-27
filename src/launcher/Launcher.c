@@ -2,6 +2,7 @@
 /* The start screen: the logo on black, Play, Options and Quit. It gets the game when there is none, hides while the game runs, and ends with it. */
 #include "Launcher.h"
 #include "Shapes.h"
+#include "Toolbox.h"
 #include "Updates.h"
 #include "../game/FindGame.h"
 #include "../game/Json.h"
@@ -23,6 +24,8 @@ enum { ID_FIRST = 100, ID_PLAY = 100, ID_WAIT, ID_DOWNLOAD, ID_CANCEL, ID_SETUP,
 
 settings g_settings;
 wchar_t g_game[MAX_PATH], g_version[24];
+
+#define OPEN_MUTEX L"GardendlessLauncherIsOpen"   /* our Setup waits until nobody has it any more */
 
 static HWND g_window;
 static HBITMAP g_picture;        /* the whole background at the window's size */
@@ -423,8 +426,7 @@ bool launcher_choose_game(HWND owner, wchar_t program[MAX_PATH])
     return found;
 }
 
-/* A script from our own resources. */
-static void add_script(text_buffer *to, int id)
+void launcher_script(text_buffer *to, int id)
 {
     HRSRC found = FindResourceW(NULL, MAKEINTRESOURCEW(id), RT_RCDATA);
     if (found) text_add(to, LockResource(LoadResource(NULL, found)), SizeofResource(NULL, found));
@@ -444,8 +446,8 @@ static void play(void)
     }
     text_buffer script = { 0 };
     save_script_head(&script, g_version);
-    add_script(&script, IDR_SAVE);
-    if (g_settings.look) add_script(&script, IDR_LOOK);
+    launcher_script(&script, IDR_SAVE);
+    if (g_settings.look) launcher_script(&script, IDR_LOOK);
     g_playing = !script.failed && start_game(g_game, script.data, hear, g_window, WM_GAME);
     text_free(&script);
     if (g_playing) { SetWindowTextW(GetDlgItem(g_window, ID_PLAY), L"Starting..."); place_buttons(); }
@@ -527,6 +529,7 @@ bool launcher_is_installed(void)
 void launcher_update_self(const download *d)
 {
     if (g_getting != CALM || g_playing) return;
+    if (toolbox_is_open()) { launcher_tell(g_window, L"Close the Toolbox First", L"Then Press Update Now Again."); return; }
     if (!launcher_is_installed()) { ShellExecuteW(g_window, NULL, L"https://github.com/VinsmokeSomya/Gardendless-Launcher/releases/latest", NULL, NULL, SW_SHOWNORMAL); return; }
     g_wanted = *d;
     g_self = true;
@@ -703,6 +706,12 @@ static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
 int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
 {
     (void)before;
+    /* The Toolbox is a process of its own: when it is closed, all of its memory is free again, and nothing in it can harm the launcher. */
+    INITCOMMONCONTROLSEX common = { sizeof common, ICC_STANDARD_CLASSES | ICC_TAB_CLASSES };
+    InitCommonControlsEx(&common);
+    if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return 1;
+    if (wcsstr(line, L"--toolbox")) { CreateMutexW(NULL, FALSE, OPEN_MUTEX); return toolbox_run(self, line, show); }
+
     /* A second start shows the first launcher, or the game that it started. The tests' launchers do not get in the way of the player's. */
     wchar_t name[MAX_PATH + 32], *c;
     swprintf(name, MAX_PATH + 32, L"GardendlessLauncher:%ls", settings_folder());
@@ -717,10 +726,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
     }
     settings_load(&g_settings);
     log_line(LAUNCHER_NAME L" " LAUNCHER_VERSION);
-    CreateMutexW(NULL, FALSE, L"GardendlessLauncherIsOpen");   /* our Setup waits for its end */
-    if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return 1;
-    INITCOMMONCONTROLSEX common = { sizeof common, ICC_STANDARD_CLASSES | ICC_TAB_CLASSES };
-    InitCommonControlsEx(&common);
+    CreateMutexW(NULL, FALSE, OPEN_MUTEX);
 
     WNDCLASSEXW type = { .cbSize = sizeof type, .style = CS_DBLCLKS, .lpfnWndProc = window_proc, .hInstance = self, .hCursor = LoadCursorW(NULL, IDC_ARROW),
         .lpszClassName = L"GardendlessLauncher", .hIcon = LoadIconW(self, MAKEINTRESOURCEW(IDI_LAUNCHER)) };

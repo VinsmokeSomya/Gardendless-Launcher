@@ -138,6 +138,6 @@ begin
   DelTree(ExpandConstant('{localappdata}\Gardendless Launcher'), True, True, True);
   Folder := ExpandConstant('{userappdata}\Gardendless Launcher');
   if DirExists(Folder) and not UninstallSilent then
-    if MsgBox('Delete the Old Copies of Your Save and the Launcher''s Settings Too?' + #13#10#13#10 + 'The Save That You Play with Stays in Any Case.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    if MsgBox('Delete Your Own Levels, the Old Copies of Your Save and the Launcher''s Settings Too?' + #13#10#13#10 + 'The Save That You Play with Stays in Any Case.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Folder, True, True, True);
 end;

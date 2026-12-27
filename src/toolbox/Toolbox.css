@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+:root { color-scheme: dark; --vp-c-bg-soft: #2e2b23; --vp-c-bg-alt: #27251e; --vp-c-text: #fff4d6; --vp-c-text-1: #fff4d6; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: #1b1a16; color: #f3ead3; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+#app { display: flex; height: 100%; }
+#app > aside { width: 188px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; background: #1f1c16; }
+#app > aside button { all: unset; padding: 9px 11px; border-radius: 6px; cursor: pointer; }
+#app > aside button:hover:enabled { background: #322e24; }
+#app > aside button:disabled { color: #857b65; cursor: default; }
+#app > aside button.on:enabled { background: #3f7a36; color: #fff; font-weight: 600; }
+#app > aside p { margin: auto 6px 0; color: #a99f86; font-size: 12px; }
+#app > main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#app > main > header { display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #4b321f; flex: none; }
+#app > main > header b { font-size: 15px; }
+#app > main > header span { flex: 1; min-width: 0; padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d9f0bf; }
+#app > main > header button, .start button { height: 32px; padding: 0 14px; border: 1px solid #7d6f52; border-radius: 6px; background: #28251e; color: #f3ead3; font: inherit; font-weight: 600; cursor: pointer; }
+#app > main > header button:hover, .start button:hover { border-color: #c9b997; }
+#app button.go { background: #3f7a36; border-color: #3f7a36; color: #fff; }
+#app button.go:hover { background: #4a8c40; }
+#app button:focus-visible { outline: 2px solid #ffb347; outline-offset: 1px; }
+.tool { flex: 1; min-height: 0; overflow: auto; }
+.start { margin: auto; padding: 24px; width: min(560px, 100%); }
+.start h1 { margin: 0 0 10px; font-size: 26px; font-weight: 600; color: inherit; }
+.start p { margin: 0 0 14px; }
+.start .why { color: #ffa58d; }
+.start .bar { height: 8px; margin: 6px 0 10px; border-radius: 4px; background: #37332a; overflow: hidden; }
+.start .bar i { display: block; height: 100%; background: #6fb35f; transition: width .3s; }
+
+/* The makers' editor: Open and Save are above it, so its own are hidden, and it fills the window. */
+.tool .garden-tool.level-editor-shell { --editor-shell-width: 100%; width: 100%; max-width: none; min-height: 100%; margin: 0; border: 0; border-radius: 0; }
+.tool [aria-label="Export JSON"] { display: none !important; }
+.tool .project-menu-content > :nth-child(-n+2) { display: none; }
+/* Their side panels stay below our buttons. */
+.ant-drawer.ant-drawer-open { top: 51px !important; }

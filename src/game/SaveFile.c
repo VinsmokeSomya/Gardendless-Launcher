@@ -16,35 +16,6 @@ static const wchar_t *in_folder(const wchar_t *name, wchar_t path[MAX_PATH + 64]
     return path;
 }
 
-static char *read_file(const wchar_t *path, size_t *length)
-{
-    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    LARGE_INTEGER size;
-    char *text = NULL;
-    DWORD n = 0;
-    if (h == INVALID_HANDLE_VALUE) return NULL;
-    if (GetFileSizeEx(h, &size) && size.QuadPart < 64 << 20 && (text = malloc((size_t)size.QuadPart + 1))) {
-        if (ReadFile(h, text, (DWORD)size.QuadPart, &n, NULL) && n == size.QuadPart) { text[n] = 0; *length = n; }
-        else { free(text); text = NULL; }
-    }
-    CloseHandle(h);
-    return text;
-}
-
-/* A full disk or a power cut must not leave half a file in the place of a good one. */
-static bool write_file(const wchar_t *path, const char *text, size_t length)
-{
-    wchar_t fresh[MAX_PATH + 80];
-    swprintf(fresh, MAX_PATH + 80, L"%ls.new", path);
-    HANDLE h = CreateFileW(fresh, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-    DWORD n = 0;
-    bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, text, (DWORD)length, &n, NULL) && n == length && FlushFileBuffers(h);
-    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-    ok = ok && MoveFileExW(fresh, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-    if (!ok) { log_line(L"could not write %ls, error %lu", path, GetLastError()); DeleteFileW(fresh); }
-    return ok;
-}
-
 typedef struct { char *text; json *root; } json_file;
 
 static json_file open_json(const wchar_t *path)

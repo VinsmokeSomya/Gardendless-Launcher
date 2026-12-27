@@ -8,7 +8,7 @@
 #include <string.h>
 
 typedef struct {
-    wchar_t program[MAX_PATH];
+    wchar_t program[MAX_PATH], folder[MAX_PATH];   /* the folder of a quiet game's save; empty: the player's game */
     text_buffer source;          /* our script, as a JSON text */
     hear_message hear;
     HWND window;
@@ -18,6 +18,8 @@ typedef struct {
     int number;                  /* of the last command */
     bool page;                   /* the game's page was there and got the script */
 } game;
+
+static volatile LONG g_stop;     /* for the quiet game */
 
 /* -------------------------------------------------------------- talking to the game */
 
@@ -103,7 +105,7 @@ static bool create(game *g)
 {
     HANDLE theirs[2] = { 0 };   /* what the game reads from, and writes to */
     SECURITY_ATTRIBUTES pass = { .nLength = sizeof pass, .bInheritHandle = TRUE };
-    wchar_t line[MAX_PATH * 2 + 256], data[MAX_PATH] = L"", folder[MAX_PATH];
+    wchar_t line[MAX_PATH * 2 + 512], data[MAX_PATH] = L"", folder[MAX_PATH];
     STARTUPINFOEXW start = { .StartupInfo.cb = sizeof start };
     PROCESS_INFORMATION made = { 0 };
     SIZE_T size = 0;
@@ -112,8 +114,11 @@ static bool create(game *g)
     SetHandleInformation(g->from_game, HANDLE_FLAG_INHERIT, 0);
     int n = swprintf(line, ARRAYSIZE(line), L"\"%ls\" --remote-debugging-pipe --remote-debugging-io-pipes=%u,%u", g->program,
                      (unsigned)(uintptr_t)theirs[0], (unsigned)(uintptr_t)theirs[1]);
+    /* Windows stops drawing a page that nobody sees. The quiet game has to go on. */
+    if (*g->folder) swprintf(line + n, ARRAYSIZE(line) - (size_t)n, L" --user-data-dir=\"%ls\" --mute-audio --disable-features=CalculateNativeWinOcclusion"
+                             L" --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling", g->folder);
     /* The tests give the game a save folder of their own. */
-    if (GetEnvironmentVariableW(L"GARDENDLESS_GAME_DATA", data, MAX_PATH)) swprintf(line + n, ARRAYSIZE(line) - (size_t)n, L" --user-data-dir=\"%ls\"", data);
+    else if (GetEnvironmentVariableW(L"GARDENDLESS_GAME_DATA", data, MAX_PATH)) swprintf(line + n, ARRAYSIZE(line) - (size_t)n, L" --user-data-dir=\"%ls\"", data);
     wcscpy(folder, g->program);
     *wcsrchr(folder, L'\\') = 0;
 
@@ -155,13 +160,42 @@ static DWORD WINAPI wait_for_window(void *p)
     return 0;
 }
 
+/* The quiet game's windows become clear as glass, before the game shows them for the first time, and go far away. */
+static BOOL CALLBACK hide_window(HWND h, LPARAM p)
+{
+    DWORD id;
+    GetWindowThreadProcessId(h, &id);
+    if (id != ((game *)p)->id) return TRUE;
+    LONG_PTR style = GetWindowLongPtrW(h, GWL_EXSTYLE), glass = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    if ((style & glass) != glass) {
+        SetWindowLongPtrW(h, GWL_EXSTYLE, (style | glass) & ~WS_EX_APPWINDOW);
+        SetLayeredWindowAttributes(h, 0, 0, LWA_ALPHA);
+    }
+    RECT r;
+    if (IsWindowVisible(h) && GetWindowRect(h, &r) && r.left > -20000) SetWindowPos(h, HWND_BOTTOM, -30000, -30000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    return TRUE;
+}
+
+static DWORD WINAPI keep_hidden(void *p)
+{
+    game g = *(game *)p;
+    free(p);
+    ULONGLONG begin = GetTickCount64();
+    while (WaitForSingleObject(g.process, GetTickCount64() - begin < 15000 ? 4 : 200) == WAIT_TIMEOUT) {
+        EnumWindows(hide_window, (LPARAM)&g);
+        if (g_stop) TerminateProcess(g.process, 0);
+    }
+    CloseHandle(g.process);
+    return 0;
+}
+
 static void watch_window(const game *g)
 {
     game *copy = malloc(sizeof *copy);
     if (!copy) return;
     *copy = *g;
     if (!DuplicateHandle(GetCurrentProcess(), g->process, GetCurrentProcess(), &copy->process, 0, FALSE, DUPLICATE_SAME_ACCESS)) { free(copy); return; }
-    HANDLE thread = CreateThread(NULL, 0, wait_for_window, copy, 0, NULL);
+    HANDLE thread = CreateThread(NULL, 0, *g->folder ? keep_hidden : wait_for_window, copy, 0, NULL);
     if (thread) CloseHandle(thread);
     else { CloseHandle(copy->process); free(copy); }
 }
@@ -171,7 +205,7 @@ static DWORD WINAPI run(void *p)
     game *g = p;
     DWORD code = 0;
     /* Once in about thirty tries the game ended by itself right after its start. A second try has always worked. */
-    for (int try = 1; try <= 2 && !g->page; try++) {
+    for (int try = 1; try <= 2 && !g->page && !(*g->folder && g_stop); try++) {
         ULONGLONG begin = GetTickCount64();
         if (create(g)) {
             log_line(L"the game is started, try %d", try);
@@ -187,17 +221,18 @@ static DWORD WINAPI run(void *p)
         if (g->from_game) CloseHandle(g->from_game);
         g->to_game = g->from_game = g->process = NULL;
     }
-    PostMessageW(g->window, g->message, g->page ? GAME_ENDED : GAME_NOT_STARTED, (LPARAM)code);
+    PostMessageW(g->window, g->message, g->page || (*g->folder && g_stop) ? GAME_ENDED : GAME_NOT_STARTED, (LPARAM)code);
     text_free(&g->source);
     free(g);
     return 0;
 }
 
-bool start_game(const wchar_t *program, const char *script, hear_message hear, HWND window, UINT message)
+static bool start(const wchar_t *program, const wchar_t *folder, const char *script, hear_message hear, HWND window, UINT message)
 {
     game *g = calloc(1, sizeof *g);
     if (!g) return false;
     wcsncpy(g->program, program, MAX_PATH - 1);
+    wcsncpy(g->folder, folder, MAX_PATH - 1);
     text_quote(&g->source, script);
     g->hear = hear;
     g->window = window;
@@ -207,3 +242,13 @@ bool start_game(const wchar_t *program, const char *script, hear_message hear, H
     CloseHandle(thread);
     return true;
 }
+
+bool start_game(const wchar_t *program, const char *script, hear_message hear, HWND window, UINT message) { return start(program, L"", script, hear, window, message); }
+
+bool start_quiet_game(const wchar_t *program, const wchar_t *folder, const char *script, hear_message hear, HWND window, UINT message)
+{
+    g_stop = 0;
+    return start(program, folder, script, hear, window, message);
+}
+
+void stop_quiet_game(void) { InterlockedExchange(&g_stop, 1); }

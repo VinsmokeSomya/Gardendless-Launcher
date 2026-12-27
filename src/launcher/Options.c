@@ -102,7 +102,7 @@ static void saves_command(int id)
 
 static void build(void)
 {
-    static const wchar_t *const names[PAGES] = { L"Game", L"Cheats and Mods", L"Toolbox", L"Saves", L"About" };
+    static const wchar_t *const names[PAGES] = { L"Game", L"Cheats and Mods", L"Tools", L"Saves", L"About" };
     g_font = launcher_font(g_self, 12, FW_NORMAL);
     g_bold = launcher_font(g_self, 12, FW_SEMIBOLD);
     HWND tabs = add(g_self, WC_TABCONTROLW, L"", WS_TABSTOP, 12, 10, WIDTH - 24, HEIGHT - 62, ID_TABS);

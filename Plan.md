@@ -21,7 +21,7 @@ Mods from other people: add, remove, on and off. They need the F9 manager (GP-Ne
 
 ## A Toolbox (1.1.0)
 
-A page Toolbox in Options opens a window of its own, which can be minimized, maximized and closed, with five parts from the makers' [website](https://pvzge.com/en/useful-tool/): Level Editor,
+A page Tools in Options opens a window of its own, the Toolbox, which can be minimized, maximized and closed, with five parts from the makers' [website](https://pvzge.com/en/useful-tool/): Level Editor,
 Keybind Editor, Plant Decoding Assistant, Save Editor, and the [Almanac](https://pvzge.com/en/almanac/). The cheat window stays as it is and is not mixed with the Save Editor. The draft is
 `build/mockup/toolbox.html` in the PvZ2 project on the owner's PC.
 

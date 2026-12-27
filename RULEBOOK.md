@@ -1,6 +1,6 @@
 # Rulebook
 
-**Version 1.0.0** · December 26, 2026
+**Version 1.1.0** · December 27, 2026
 
 How this project is kept going: what to do when the game gets a new version, and the standards that never change. It is for everyone who works here,
 people and AI agents. The same rules hold in our other project, PvZ2 for Windows.
@@ -21,6 +21,30 @@ Always in this order. Do not start with step 4.
 **A beta needs nothing.** It only tells us early what the next stable version may bring.
 
 **Players are never stuck.** Until we have tested a new version, the launcher says "Not Tested", and the old one keeps working.
+
+### When the Owner Says "Check for Updates"
+
+Check all of these, every time, and only read.
+
+| | What to check | Where | If there is something new |
+|---|---|---|---|
+| 1 | **A new stable version** | `.\scripts\release\Check-Game-Versions.ps1` | The six steps above |
+| 2 | **A new beta version** | the same script | Only tell the owner what it brings. We do not support betas |
+| 3 | **The makers' tools** behind our Tools: Level Editor, Keybind Editor, Plant Decoding Assistant, Save Editor, Almanac | the code of their website, with the command below | Say what changed. Then build with the new commit and test every tool |
+| 4 | **New tools or pages** | [their website](https://pvzge.com/en/useful-tool/) | Ask the owner whether we want them |
+| 5 | **Issues in our own repo** | GitHub | Reports from our players |
+
+```powershell
+gh api repos/Gzh0821/pvzg_site/compare/6fa7d6d...HEAD --jq '.commits[].commit.message'
+```
+
+`6fa7d6d` is the bookmark: the version of their tools that we use. It is `$commit` in `scripts/build/Build-Toolbox.ps1`, and both must be the same. No answer means
+that nothing is new.
+
+**Their website is often made for the beta.** The tools must still work with the stable version that we support, so test them with the player's game before taking them
+over.
+
+Then tell the owner what is new, what it would bring, and what it would cost. **Change nothing before the owner's yes.**
 
 ## 2. Names and Texts
 
@@ -103,6 +127,7 @@ Each line cost us time once.
 | Version | Date | What changed |
 |---|---|---|
 | 1.0.0 | December 26, 2026 | The first version |
+| 1.1.0 | December 27, 2026 | What to check when the owner says "check for updates" |
 
 **The history folder:** [docs/History/](docs/History/) has one page for every version of the launcher, for us and the next AI agent: In Short, What We
 Built, Problems We Solved, What We Decided, What Is Not Tested. The [release notes](docs/Release%20Notes/README.md) are for players and only a few

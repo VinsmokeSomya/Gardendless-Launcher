@@ -57,6 +57,7 @@ void settings_load(settings *s)
     GetPrivateProfileStringW(L"game", L"program", L"", s->game, MAX_PATH, file);
     s->show_launcher = GetPrivateProfileIntW(L"launcher", L"show", 1, file) != 0;
     s->look = GetPrivateProfileIntW(L"mods", L"look", 1, file) != 0;
+    s->full_screen = GetPrivateProfileIntW(L"game", L"fullScreen", 0, file) != 0;
     s->betas = GetPrivateProfileIntW(L"game", L"betas", 0, file) != 0;
 }
 
@@ -64,6 +65,7 @@ bool settings_save(const settings *s)
 {
     const wchar_t *file = settings_file();
     return WritePrivateProfileStringW(L"game", L"program", s->game, file) &&
+           WritePrivateProfileStringW(L"game", L"fullScreen", s->full_screen ? L"1" : L"0", file) &&
            WritePrivateProfileStringW(L"game", L"betas", s->betas ? L"1" : L"0", file) &&
            WritePrivateProfileStringW(L"launcher", L"show", s->show_launcher ? L"1" : L"0", file) &&
            WritePrivateProfileStringW(L"mods", L"look", s->look ? L"1" : L"0", file);

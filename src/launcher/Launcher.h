@@ -24,6 +24,8 @@ void launcher_game_text(const wchar_t *program, const wchar_t *version, wchar_t 
 /* A size for 96 dpi, for this window. */
 int launcher_scale(HWND h, int v);
 HFONT launcher_font(HWND h, int size, int weight);
+/* 7:43 PM. */
+const wchar_t *launcher_time(const SYSTEMTIME *t, wchar_t out[16]);
 /* 1234567 as 1,234,567. */
 const wchar_t *launcher_number(long long n, wchar_t out[32]);
 

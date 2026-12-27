@@ -20,7 +20,7 @@
 #include <windowsx.h>
 
 enum { WIDTH = 800, HEIGHT = 450, WM_GAME = WM_APP + 1, WM_DOWNLOAD, WM_SETUP, WM_VERSIONS };   /* at 96 dpi, as all sizes here */
-enum { ID_FIRST = 100, ID_PLAY = 100, ID_WAIT, ID_DOWNLOAD, ID_CANCEL, ID_SETUP, ID_CHOOSE, ID_OPTIONS, ID_QUIT, ID_LAST = ID_QUIT, ID_SHOW = 120, ID_UPDATES };
+enum { ID_FIRST = 100, ID_PLAY = 100, ID_WAIT, ID_DOWNLOAD, ID_CANCEL, ID_SETUP, ID_CHOOSE, ID_OPTIONS, ID_QUIT, ID_LAST = ID_QUIT, ID_SHOW = 120, ID_UPDATES, TURN_TIMER = 1 };
 
 settings g_settings;
 wchar_t g_game[MAX_PATH], g_version[24];
@@ -46,6 +46,12 @@ static ULONGLONG g_since;
 
 int launcher_scale(HWND h, int v) { return MulDiv(v, (int)GetDpiForWindow(h), 96); }
 static int S(int v) { return launcher_scale(g_window, v); }
+
+const wchar_t *launcher_time(const SYSTEMTIME *t, wchar_t out[16])
+{
+    swprintf(out, 16, L"%d:%02d %ls", (t->wHour + 11) % 12 + 1, t->wMinute, t->wHour < 12 ? L"AM" : L"PM");
+    return out;
+}
 
 const wchar_t *launcher_number(long long n, wchar_t out[32])
 {
@@ -166,12 +172,10 @@ static void paint(HDC dc)
     if (g_getting != CALM) {
         int part = g_getting == LOADING && g_wanted.size ? (int)(g_here * 1000 / g_wanted.size) : 1000;
         RECT bar = { S(28), S(303), S(WIDTH - 28), S(308) };
-        HBRUSH empty = CreateSolidBrush(RGB(58, 52, 46)), full = CreateSolidBrush(RGB(255, 167, 38));
-        FillRect(dc, &bar, empty);
-        bar.right = bar.left + MulDiv(bar.right - bar.left, part, 1000);
-        FillRect(dc, &bar, full);
-        DeleteObject(empty);
-        DeleteObject(full);
+        int high = bar.bottom - bar.top;
+        shape_box(dc, &bar, (float)high / 2, 0, RGB(58, 52, 46), RGB(58, 52, 46));
+        bar.right = bar.left + max(high, MulDiv(bar.right - bar.left, part, 1000));   /* never narrower than its round ends */
+        if (part) shape_box(dc, &bar, (float)high / 2, 0, RGB(255, 167, 38), RGB(255, 167, 38));
     }
     r = (RECT){ S(300), S(418), S(WIDTH - 14), S(438) };
     DrawTextW(dc, g_line, -1, &r, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -184,7 +188,7 @@ static void draw_button(const DRAWITEMSTRUCT *d)
 {
     RECT r = d->rcItem, place;
     wchar_t text[96];
-    bool off = d->itemState & ODS_DISABLED, keys = !(d->itemState & ODS_NOACCEL);
+    bool off = d->itemState & ODS_DISABLED;
     GetWindowRect(d->hwndItem, &place);
     MapWindowPoints(NULL, g_window, (POINT *)&place, 2);
     paint_background(d->hDC, &r, place.left, place.top);
@@ -193,6 +197,11 @@ static void draw_button(const DRAWITEMSTRUCT *d)
     if (d->CtlID == ID_UPDATES) {   /* a circle with an arrow down, and a dot when there is something to read */
         float u = (float)S(100) / 100, x = (float)r.right / 2, y = (float)r.bottom / 2;
         COLORREF color = d->hwndItem == g_hot ? RGB(255, 220, 160) : RGB(255, 194, 103);
+        if (updates_asking()) {   /* a loading circle */
+            shape_ring(d->hDC, x, y, 8 * u, 1.4f * u, RGB(88, 68, 38));
+            shape_arc(d->hDC, x, y, 8 * u, 1.9f * u, (float)(GetTickCount64() % 1000) * .36f, 100, color);
+            return;
+        }
         shape_ring(d->hDC, x, y, 8 * u, 1.4f * u, color);
         shape_line(d->hDC, x, y - 3.6f * u, x, y + 3.6f * u, 1.4f * u, color);
         shape_line(d->hDC, x - 3 * u, y + .7f * u, x, y + 3.7f * u, 1.4f * u, color);
@@ -217,7 +226,7 @@ static void draw_button(const DRAWITEMSTRUCT *d)
         }
         r.left = box.right + S(6);
     } else r.left += S(3);
-    DrawTextW(d->hDC, text, -1, &r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | (keys ? 0 : DT_HIDEPREFIX));
+    DrawTextW(d->hDC, text, -1, &r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_HIDEPREFIX);
     SelectObject(d->hDC, old);
     if ((d->itemState & ODS_FOCUS) && !(d->itemState & ODS_NOFOCUSRECT)) {
         HBRUSH mark = CreateSolidBrush(RGB(255, 179, 71));
@@ -225,6 +234,20 @@ static void draw_button(const DRAWITEMSTRUCT *d)
         FrameRect(d->hDC, &all, mark);
         DeleteObject(mark);
     }
+}
+
+/* In one go, or the turning circle flickers. */
+static void draw_whole_button(const DRAWITEMSTRUCT *on_screen)
+{
+    DRAWITEMSTRUCT d = *on_screen;
+    HBITMAP memory = CreateCompatibleBitmap(on_screen->hDC, d.rcItem.right, d.rcItem.bottom);
+    d.hDC = CreateCompatibleDC(on_screen->hDC);
+    HGDIOBJ old = SelectObject(d.hDC, memory);
+    draw_button(&d);
+    BitBlt(on_screen->hDC, 0, 0, d.rcItem.right, d.rcItem.bottom, d.hDC, 0, 0, SRCCOPY);
+    SelectObject(d.hDC, old);
+    DeleteObject(memory);
+    DeleteDC(d.hDC);
 }
 
 static LRESULT CALLBACK button_proc(HWND h, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data)
@@ -448,7 +471,7 @@ static void play(void)
         return;
     }
     text_buffer script = { 0 };
-    save_script_head(&script, g_version);
+    save_script_head(&script, g_version, g_settings.full_screen);
     launcher_script(&script, IDR_SAVE);
     if (g_settings.look) launcher_script(&script, IDR_LOOK);
     g_playing = !script.failed && start_game(g_game, script.data, hear, g_window, WM_GAME);
@@ -637,7 +660,12 @@ static void on_setup(void)
     note(text, L"");
 }
 
-void launcher_ask_versions(bool now) { versions_ask(now, g_window, WM_VERSIONS); }
+void launcher_ask_versions(bool now)
+{
+    updates_ask();
+    versions_ask(now, g_window, WM_VERSIONS);
+    SetTimer(g_window, TURN_TIMER, 30, NULL);
+}
 
 static void on_versions(bool answered)
 {
@@ -668,7 +696,13 @@ static void command(int id)
 {
     if (id != ID_UPDATES) updates_close();
     switch (id) {
-    case ID_UPDATES: updates_toggle(g_window, S(WIDTH - 14), S(HEIGHT - 62)); break;
+    case ID_UPDATES: {
+        RECT icon;
+        GetWindowRect(GetDlgItem(g_window, ID_UPDATES), &icon);
+        MapWindowPoints(NULL, g_window, (POINT *)&icon, 2);
+        updates_toggle(g_window, S(WIDTH - 14), icon.top + S(1), (icon.left + icon.right) / 2);
+        break;
+    }
     case ID_DOWNLOAD: launcher_get(&tested_version); break;
     case ID_CANCEL: download_cancel(); break;
     case ID_SETUP: open_setup(); break;
@@ -679,7 +713,7 @@ static void command(int id)
         g_settings.show_launcher = !g_settings.show_launcher;
         settings_save(&g_settings);
         InvalidateRect(GetDlgItem(g_window, ID_SHOW), NULL, FALSE);
-        if (*g_game && g_getting == CALM) note(g_settings.show_launcher ? L"" : L"From Now On the Game Starts at Once. Hold Shift While Starting to See the Launcher Again.", L"");
+        if (*g_game && g_getting == CALM) note(g_settings.show_launcher ? L"" : L"From Now On the Game Starts at Once. Hold Shift While Starting It to See the Launcher Again.", L"");
         break;
     case ID_QUIT: case IDCANCEL: if (!g_playing) { download_cancel(); DestroyWindow(g_window); } break;
     default: break;
@@ -696,6 +730,14 @@ static void make_fonts(void)
 static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
 {
     switch (message) {
+    case WM_CHANGEUISTATE:
+        /* The Alt key asks for a frame and underlined letters, which look like a mistake on the picture. The Tab key asks for the frame only. */
+        if (LOWORD(wp) == UIS_CLEAR && (HIWORD(wp) & UISF_HIDEACCEL)) return 0;
+        return DefWindowProcW(h, message, wp, lp);
+    case WM_TIMER:
+        if (!updates_asking()) KillTimer(h, TURN_TIMER);
+        InvalidateRect(GetDlgItem(h, ID_UPDATES), NULL, FALSE);
+        return 0;
     case WM_CREATE:
         g_window = h;
         make_fonts();
@@ -715,7 +757,7 @@ static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     case WM_SETUP: on_setup(); return 0;
     case WM_VERSIONS: on_versions(wp); return 0;
     case WM_COMMAND: if (HIWORD(wp) == BN_CLICKED) command(LOWORD(wp)); return 0;
-    case WM_DRAWITEM: draw_button((const DRAWITEMSTRUCT *)lp); return TRUE;
+    case WM_DRAWITEM: draw_whole_button((const DRAWITEMSTRUCT *)lp); return TRUE;
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
         PAINTSTRUCT p;
@@ -750,6 +792,40 @@ static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     case WM_DESTROY: PostQuitMessage(0); return 0;
     default: return DefWindowProcW(h, message, wp, lp);
     }
+}
+
+/* A right click on the launcher's icon in the taskbar or the Start menu: the way back for a player who switched the launcher off. */
+static void taskbar_menu(void)
+{
+    ICustomDestinationList *list = NULL;
+    IObjectCollection *tasks = NULL;
+    IShellLinkW *link = NULL;
+    IPropertyStore *store = NULL;
+    IObjectArray *removed = NULL;
+    UINT slots;
+    static const PROPERTYKEY title_key = { { 0xf29f85e0, 0x4ff9, 0x1068, { 0xab, 0x91, 0x08, 0x00, 0x2b, 0x27, 0xb3, 0xd9 } }, 2 };   /* Windows' PKEY_Title */
+    wchar_t program[MAX_PATH];
+    if (GetEnvironmentVariableW(L"GARDENDLESS_LAUNCHER_DATA", NULL, 0)) return;   /* the tests leave the player's menu alone */
+    GetModuleFileNameW(NULL, program, MAX_PATH);
+    if (SUCCEEDED(CoCreateInstance(&CLSID_DestinationList, NULL, CLSCTX_INPROC_SERVER, &IID_ICustomDestinationList, (void **)&list)) &&
+        SUCCEEDED(list->lpVtbl->BeginList(list, &slots, &IID_IObjectArray, (void **)&removed)) &&
+        SUCCEEDED(CoCreateInstance(&CLSID_EnumerableObjectCollection, NULL, CLSCTX_INPROC_SERVER, &IID_IObjectCollection, (void **)&tasks)) &&
+        SUCCEEDED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&link)) &&
+        SUCCEEDED(link->lpVtbl->QueryInterface(link, &IID_IPropertyStore, (void **)&store))) {
+        PROPVARIANT title = { .vt = VT_LPWSTR, .pwszVal = L"Open the Launcher" };
+        link->lpVtbl->SetPath(link, program);
+        link->lpVtbl->SetArguments(link, L"--launcher");
+        link->lpVtbl->SetIconLocation(link, program, 0);
+        store->lpVtbl->SetValue(store, &title_key, &title);
+        store->lpVtbl->Commit(store);
+        tasks->lpVtbl->AddObject(tasks, (IUnknown *)link);
+        if (FAILED(list->lpVtbl->AddUserTasks(list, (IObjectArray *)tasks)) || FAILED(list->lpVtbl->CommitList(list))) log_line(L"the taskbar's menu was not made");
+    }
+    if (store) store->lpVtbl->Release(store);
+    if (link) link->lpVtbl->Release(link);
+    if (tasks) tasks->lpVtbl->Release(tasks);
+    if (removed) removed->lpVtbl->Release(removed);
+    if (list) list->lpVtbl->Release(list);
 }
 
 int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
@@ -791,7 +867,9 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int show)
     SetWindowPos(g_window, NULL, (screen.rcWork.left + screen.rcWork.right - w) / 2, (screen.rcWork.top + screen.rcWork.bottom - h) / 2, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
     DWM_WINDOW_CORNER_PREFERENCE round = DWMWCP_ROUND;
     DwmSetWindowAttribute(g_window, DWMWA_WINDOW_CORNER_PREFERENCE, &round, sizeof round);
+    SendMessageW(g_window, WM_UPDATEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS | UISF_HIDEACCEL), 0);
     launcher_refresh();
+    taskbar_menu();
 
     bool straight = *g_game && !wcsstr(line, L"--launcher") && (!g_settings.show_launcher || wcsstr(line, L"--play")) && !(GetAsyncKeyState(VK_SHIFT) & 0x8000);
     if (straight) play();

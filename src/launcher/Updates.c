@@ -5,11 +5,11 @@
 #include "../game/Versions.h"
 #include <stdio.h>
 
-enum { WIDE = 392, EDGE = 15, ID_LATER = 1, ID_DO, ID_CHECK };
+enum { WIDE = 392, EDGE = 15, TIP = 6, ID_DO = 2, ID_CHECK };
 static const COLORREF back = RGB(23, 19, 15), frame = RGB(91, 74, 53), ink = RGB(238, 238, 238), dim = RGB(170, 170, 170), good = RGB(139, 212, 106), fresh = RGB(255, 176, 74);
 
 typedef struct {
-    wchar_t version[64], state[48], text[400], later[40], act[48];
+    wchar_t version[64], state[48], head[32], text[400], act[48];   /* the head is bold, above the text */
     wchar_t own[64], own_state[32];   /* the launcher's row */
     bool is_good, own_is_good, act_is_main, own_wanted;
     download wanted;
@@ -18,6 +18,7 @@ typedef struct {
 static HWND g_panel;
 static HFONT g_font, g_bold, g_title;
 static bool g_asking, g_offline;
+static int g_tip;   /* from the window's left */
 
 /* The newest version for this player: a beta only when it is wanted, and never less than the one we tested, also without a connection. */
 static download newest(bool *beta)
@@ -45,15 +46,14 @@ static view look(void)
         wcscpy(v.state, tested ? L"New, Tested" : beta ? L"New Beta, Not Tested" : L"New, Not Tested");
         wcscpy(v.text, tested ? L"We Tested This Version. A Copy of Your Save Is Kept First."
                               : L"We Have Not Tested This Version Yet. Some Things May Work as Expected, and Some May Not. A Copy of Your Save Is Kept First.");
-        if (tested) { wcscpy(v.later, L"Later"); swprintf(v.act, 48, L"Install %ls", d.version); }
-        else { swprintf(v.later, 40, L"Stay on %ls", g_version); wcscpy(v.act, L"Install Anyway"); }
+        if (tested) swprintf(v.act, 48, L"Install %ls", d.version);
+        else wcscpy(v.act, L"Install Anyway");
         v.act_is_main = tested;
         v.wanted = d;
     } else if (wcscmp(g_version, GAME_TESTED)) {
         wcscpy(v.version, *g_version ? g_version : L"Unknown");
         wcscpy(v.state, L"Not Tested");
         wcscpy(v.text, L"If Something Is Wrong, You Can Go Back to the Tested Version. If Our Look Does Not Fit, the Game Starts with Its Own.");
-        wcscpy(v.later, L"Keep It");
         wcscpy(v.act, L"Go Back to " GAME_TESTED);
         v.act_is_main = true;
         v.wanted = tested_version;
@@ -73,8 +73,8 @@ static view look(void)
     if (order > 0) {
         swprintf(v.own, 64, LAUNCHER_VERSION L" \u2192 %ls", all.launcher.version);
         wcscpy(v.own_state, L"New Version");
-        swprintf(v.text, 400, L"What's New: %ls\nYour Saves and Settings Stay as They Are.", all.launcher_notes);
-        wcscpy(v.later, L"Later");
+        wcscpy(v.head, L"What's New");
+        swprintf(v.text, 400, L"%ls\nYour Saves and Settings Stay as They Are.", all.launcher_notes);
         wcscpy(v.act, launcher_is_installed() ? L"Update Now" : L"Open the Download Page");
         v.act_is_main = v.own_wanted = true;
         v.wanted = all.launcher;
@@ -112,7 +112,7 @@ static void checked_text(wchar_t text[64])
     if (g_asking) wcscpy(text, L"Checking...");
     else if (g_offline) wcscpy(text, L"No Connection");
     else if (!v.known) wcscpy(text, L"Last Checked: Never");
-    else if (v.when.wDay == now.wDay && v.when.wMonth == now.wMonth) swprintf(text, 64, L"Last Checked: %02d:%02d", v.when.wHour, v.when.wMinute);
+    else if (v.when.wDay == now.wDay && v.when.wMonth == now.wMonth) swprintf(text, 64, L"Last Checked: %ls", launcher_time(&v.when, (wchar_t[16]){ 0 }));
     else swprintf(text, 64, L"Last Checked: %d %ls", v.when.wDay, months[(v.when.wMonth + 11) % 12]);
 }
 
@@ -130,7 +130,8 @@ static void paint(HDC dc)
     GetClientRect(g_panel, &all);
     HBRUSH line = CreateSolidBrush(frame);
     launcher_background(g_panel, dc);   /* behind the round corners */
-    shape_box(dc, &all, (float)S(8), (float)max(1, S(1)), back, frame);
+    shape_balloon(dc, &all, (float)S(8), (float)max(1, S(1)), (float)g_tip, (float)S(TIP), back, frame);
+    all.bottom -= S(TIP);
     view v = look();
     int left = S(EDGE), wide = all.right - 2 * left, y = S(12);
     SetBkMode(dc, TRANSPARENT);
@@ -150,6 +151,7 @@ static void paint(HDC dc)
         put(dc, g_font, ink, i ? v.version : v.own, left + S(112), y + S(5), S(140), DT_SINGLELINE);
         put(dc, g_font, fine ? good : fresh, i ? v.state : v.own_state, left + S(180), y + S(5), wide - S(180), DT_SINGLELINE | DT_RIGHT);
     }
+    if (*v.head) { put(dc, g_bold, ink, v.head, left, y + S(4), wide, DT_SINGLELINE); y += S(18); }
     put(dc, g_font, ink, v.text, left, y + S(4), wide, DT_WORDBREAK);
     wchar_t text[64];
     checked_text(text);
@@ -203,11 +205,12 @@ static void arrange(void)
     DrawTextW(dc, v.text, -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
     SelectObject(dc, old);
     ReleaseDC(g_panel, dc);
-    int height = S(12 + 28 + 54 + 4) + r.bottom + S(12 + 27 + 13), right = S(WIDE - EDGE), y = height - S(13 + 27);
+    int height = S(12 + 28 + 54 + 4) + (*v.head ? S(18) : 0) + r.bottom + S(12 + 27 + 13), right = S(WIDE - EDGE), y = height - S(13 + 27);
     GetWindowRect(g_panel, &place);
     MapWindowPoints(NULL, GetParent(g_panel), (POINT *)&place, 2);
+    height += S(TIP);
     SetWindowPos(g_panel, HWND_TOP, place.right - S(WIDE), place.bottom - height, S(WIDE), height, SWP_NOACTIVATE);
-    if (*v.act) { add_button(v.act, ID_DO, v.act_is_main, &right, y); add_button(v.later, ID_LATER, !v.act_is_main, &right, y); }
+    if (*v.act) add_button(v.act, ID_DO, v.act_is_main, &right, y);
     else add_button(L"Check Again", ID_CHECK, false, &right, y);
     EnableWindow(GetDlgItem(g_panel, ID_CHECK), !g_asking);
     InvalidateRect(g_panel, NULL, FALSE);
@@ -234,8 +237,7 @@ static LRESULT CALLBACK proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     case WM_ERASEBKGND: return 1;
     case WM_DRAWITEM: draw_button((const DRAWITEMSTRUCT *)lp); return TRUE;
     case WM_COMMAND:
-        if (LOWORD(wp) == ID_CHECK) { g_asking = true; g_offline = false; arrange(); launcher_ask_versions(true); }
-        if (LOWORD(wp) == ID_LATER) updates_close();
+        if (LOWORD(wp) == ID_CHECK) launcher_ask_versions(true);
         if (LOWORD(wp) == ID_DO) {
             view v = look();
             updates_close();
@@ -256,6 +258,14 @@ static LRESULT CALLBACK proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
 
 void updates_close(void) { if (g_panel) DestroyWindow(g_panel); }
 
+void updates_ask(void)
+{
+    g_asking = true;
+    g_offline = false;
+    if (g_panel) arrange();
+}
+bool updates_asking(void) { return g_asking; }
+
 void updates_refresh(bool answered)
 {
     g_offline = g_asking && !answered;
@@ -263,13 +273,14 @@ void updates_refresh(bool answered)
     if (g_panel) arrange();
 }
 
-void updates_toggle(HWND parent, int right, int bottom)
+void updates_toggle(HWND parent, int right, int bottom, int tip)
 {
     static bool registered;
     if (g_panel) { updates_close(); return; }
     if (!registered) { launcher_register(L"GardendlessUpdates", proc); registered = true; }
     g_panel = CreateWindowExW(WS_EX_CONTROLPARENT, L"GardendlessUpdates", L"Updates", WS_CHILD | WS_CLIPCHILDREN, right - 10, bottom - 10, 10, 10, parent, NULL, GetModuleHandleW(NULL), NULL);
     if (!g_panel) return;
+    g_tip = tip - (right - S(WIDE));
     g_font = launcher_font(g_panel, 12, FW_NORMAL);
     g_bold = launcher_font(g_panel, 12, FW_SEMIBOLD);
     g_title = launcher_font(g_panel, 14, FW_SEMIBOLD);

@@ -33,7 +33,14 @@
 
 13. **Update Now while the game is being downloaded,** checked, installed, and after its Setup was closed. The download goes on in the new launcher at the same byte.
 
+14. **Startup Mode:** Full Screen fills the screen from the start and stays so for 20 seconds; Windowed is a window.
+15. **Alt and Tab on the start screen:** Alt shows nothing, Tab a frame.
+
 **Is the launcher installed on this PC for real? Then do not run its Setup for a test:** it would replace the owner's. Make one with another `AppId` and folder.
+
+## Tested for 1.2.0
+
+On December 27, 2026: 14 and 15, Play in both modes, the Updates window with and without a new version, the dates of the save's copies, also at midnight and noon, and Bring This One Back.
 
 ## Tested for 1.1.2
 

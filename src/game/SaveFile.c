@@ -382,7 +382,7 @@ bool save_export(const wchar_t *file)
 
 /* --------------------------------------------------------- talking to Save.js */
 
-void save_script_head(text_buffer *script, const wchar_t *version)
+void save_script_head(text_buffer *script, const wchar_t *version, bool full_screen)
 {
     wchar_t path[MAX_PATH + 64], known[24] = L"";
     json_file wish = open_ours(L"Wishes.json"), keys = open_ours(L"Keys.json"), data = open_ours(L"Game.json");
@@ -393,6 +393,7 @@ void save_script_head(text_buffer *script, const wchar_t *version)
     text_print(script, ";\nconst KEYS = ");
     if (keys.root) text_add(script, keys.root->raw, keys.root->raw_length);
     else text_print(script, "null");
+    text_print(script, ";\nconst FULL_SCREEN = %s", full_screen ? "true" : "false");
     text_print(script, ";\nconst WANTS_DATA = %s;\n", json_get(data.root, "data") && json_number(data.root, "format", 1) == DATA_FORMAT && !wcscmp(known, version) ? "false" : "true");
     if (wish.text && !wish.root) log_line(L"%ls cannot be read and is left out", in_folder(L"Wishes.json", path));
     close_json(&wish);

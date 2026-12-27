@@ -5,9 +5,11 @@
 //   2. sends the launcher the save whenever it has changed, for the cheat window and the copies,
 //   3. the first time a version of the game runs: sends its worlds, plants and pictures, so that the launcher needs none of its own.
 //
-//   4. gives the game the keys from the Keybind Editor, once.
+//   4. gives the game the keys from the Keybind Editor, once,
+//   5. opens the game in full screen, when the player chose that in the Options.
 //
 // The launcher writes these lines above this file:   const WISH = ... or null;   const KEYS = ... or null;   const WANTS_DATA = true or false;
+//                                              const FULL_SCREEN = true or false;
 (() => {
     if (!location.href.includes('renderer/index.html') || typeof tellLauncher !== 'function') return;
     const SAVE = 'PvZ2_PlayerProperties', SETTINGS = 'PvZ2_Settings', DONE = 'GardendlessLauncher_Done', KEYS_DONE = 'GardendlessLauncher_Keys';
@@ -17,6 +19,22 @@
 
     const players = () => { const list = read(SAVE, []); return Array.isArray(list) ? list : []; };
     const index = list => { const i = Number(read(SETTINGS, {}).PlayerIndex); return i >= 0 && i < list.length ? i : 0; };
+
+    // The game leaves full screen once before its first picture. That one time it stays as it is. When the game loads its page again, the player
+    // may have chosen the window in the meantime, so full screen is asked for only once.
+    if (FULL_SCREEN) {
+        const ASKED = 'GardendlessLauncher_FullScreen';
+        if (!sessionStorage.getItem(ASKED)) window.electronAPI?.fullScreen?.();
+        sessionStorage.setItem(ASKED, '1');
+        const waiting = setInterval(() => {
+            if (typeof cc === 'undefined' || !cc.director || !cc.Director) return;
+            clearInterval(waiting);
+            cc.director.once(cc.Director.EVENT_BEFORE_SCENE_LAUNCH, () => {
+                const api = cc.js.getClassByName('ElectronAPI'), leave = api?.window;
+                if (leave) api.window = () => { api.window = leave; };
+            });
+        }, 5);
+    }
 
     // ------------------------------------------------------------------ the wishes
 

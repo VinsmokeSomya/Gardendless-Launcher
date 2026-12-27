@@ -385,7 +385,8 @@ static void play(const json *m)
         if (!(level = json_read(text, strlen(text)))) return;   /* it goes into a script, so it has to be what it says */
     } else if (shows("keys") ? !keys_use(text) : !may_replace() || !save_replace(text)) return;
     text_buffer script = { 0 };
-    save_script_head(&script, g_version);
+    settings_load(&g_settings);   /* the Options may have changed since this window was opened */
+    save_script_head(&script, g_version, g_settings.full_screen);
     launcher_script(&script, IDR_SAVE);
     if (g_settings.look) launcher_script(&script, IDR_LOOK);
     if (level) {

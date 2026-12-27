@@ -86,6 +86,6 @@ bool save_describe(const game_data *d, const wchar_t *file, wchar_t *text, int s
 const wchar_t *old_saves_folder(void);
 
 /* The lines above Save.js. */
-void save_script_head(text_buffer *script, const wchar_t *version);
+void save_script_head(text_buffer *script, const wchar_t *version, bool full_screen);
 /* A message from Save.js. It comes on the game's thread, while the launcher's windows are hidden. */
 void save_hear(const char *message, size_t length, const wchar_t *version);

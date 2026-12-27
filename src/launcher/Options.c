@@ -12,7 +12,7 @@
 
 enum { WIDTH = 640, HEIGHT = 363 };
 enum { GAME, MODS, TOOLS, SAVES, ABOUT, PAGES };
-enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID, ID_CHECK, ID_NEWEST, ID_BETAS, ID_ORIGINAL, ID_CHEATS_SAID, ID_TOOL = 140 };
+enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_LIST, ID_BACK, ID_EXPORT, ID_IMPORT, ID_SAID, ID_CHECK, ID_NEWEST, ID_BETAS, ID_ORIGINAL, ID_CHEATS_SAID, ID_FULL, ID_WINDOWED, ID_TOOL = 140 };
 
 /* The names are those of src/toolbox/Shell.vue. */
 static const struct { const wchar_t *id, *name, *text; } tools[] = {
@@ -53,11 +53,21 @@ static void show_game(void)
 
 static void say(const wchar_t *text) { SetDlgItemTextW(g_page[SAVES], ID_SAID, text); }
 
+/* "2026-12-27 19.43.10", a copy's name, as 27 December 2026, 7:43 PM. */
+static void copy_date(const wchar_t *name, wchar_t *text, int size)
+{
+    static const wchar_t *const months[12] = { L"January", L"February", L"March", L"April", L"May", L"June", L"July", L"August", L"September", L"October", L"November", L"December" };
+    SYSTEMTIME t = { 0 };
+    if (swscanf(name, L"%hu-%hu-%hu %hu.%hu", &t.wYear, &t.wMonth, &t.wDay, &t.wHour, &t.wMinute) == 5 && t.wMonth >= 1 && t.wMonth <= 12)
+        swprintf(text, (size_t)size, L"%u %ls %u, %ls", t.wDay, months[t.wMonth - 1], t.wYear, launcher_time(&t, (wchar_t[16]){ 0 }));
+    else swprintf(text, (size_t)size, L"%ls", name);
+}
+
 /* The newest first. Their names begin with the date, so the names' order is the order in time. */
 static void fill_saves(void)
 {
     HWND list = GetDlgItem(g_page[SAVES], ID_LIST);
-    wchar_t path[MAX_PATH + 128], text[64];
+    wchar_t path[MAX_PATH + 128], text[64], date[64];
     WIN32_FIND_DATAW f;
     game_data *data = data_load();
     swprintf(path, ARRAYSIZE(path), L"%ls*.json", old_saves_folder());
@@ -66,9 +76,11 @@ static void fill_saves(void)
         swprintf(path, ARRAYSIZE(path), L"%ls%ls", old_saves_folder(), f.cFileName);
         if (!save_describe(data, path, text, 64)) continue;
         int at = 0, n = ListView_GetItemCount(list);
-        for (wchar_t other[MAX_PATH]; at < n; at++) { ListView_GetItemText(list, at, 0, other, MAX_PATH); if (wcscmp(f.cFileName, other) > 0) break; }
+        for (wchar_t other[MAX_PATH]; at < n; at++) { ListView_GetItemText(list, at, 2, other, MAX_PATH); if (wcscmp(f.cFileName, other) > 0) break; }
         *wcsrchr(f.cFileName, L'.') = 0;
-        ListView_InsertItem(list, (&(LVITEMW){ .mask = LVIF_TEXT, .iItem = at, .pszText = f.cFileName }));
+        copy_date(f.cFileName, date, 64);
+        ListView_InsertItem(list, (&(LVITEMW){ .mask = LVIF_TEXT, .iItem = at, .pszText = date }));
+        ListView_SetItemText(list, at, 2, f.cFileName);   /* a column without a width: what Bring This One Back needs */
         ListView_SetItemText(list, at, 1, text);
     }
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
@@ -91,7 +103,7 @@ static void saves_command(int id)
         int i = ListView_GetNextItem(list, -1, LVNI_SELECTED);
         wchar_t name[128];
         if (i < 0) return;
-        ListView_GetItemText(list, i, 0, name, 128);
+        ListView_GetItemText(list, i, 2, name, 128);
         swprintf(file, MAX_PATH, L"%ls%ls.json", old_saves_folder(), name);
         say(save_bring_back(file) ? L"It Comes Back with the Next Play" : L"This File Could Not Be Read");
     } else if (id == ID_IMPORT) {
@@ -124,6 +136,11 @@ static void build(void)
     add(p, L"BUTTON", L"&Check for a New Version", WS_TABSTOP, 100, 78, 164, 26, ID_CHECK);
     add(p, L"STATIC", L"", SS_NOPREFIX | SS_CENTERIMAGE, 276, 78, 316, 26, ID_NEWEST);
     add(p, L"BUTTON", L"&Tell Me About Beta Versions Too", BS_AUTOCHECKBOX | WS_TABSTOP, 100, 114, 300, 20, ID_BETAS);
+    add(p, L"STATIC", L"Startup Mode", 0, 14, 161, 84, 20, -1);
+    add(p, L"BUTTON", L"&Full Screen", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 100, 158, 300, 20, ID_FULL);
+    add(p, L"BUTTON", L"&Windowed", BS_AUTORADIOBUTTON, 100, 183, 300, 20, ID_WINDOWED);
+    add(p, L"STATIC", L"It Counts from the Next Play, Also for Levels from the Tools.", WS_GROUP, 100, 212, 490, 20, -1);
+    CheckRadioButton(p, ID_FULL, ID_WINDOWED, g_settings.full_screen ? ID_FULL : ID_WINDOWED);
     CheckDlgButton(p, ID_BETAS, g_settings.betas);
 
     p = g_page[MODS];
@@ -155,6 +172,7 @@ static void build(void)
     ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
     ListView_InsertColumn(list, 0, (&(LVCOLUMNW){ .mask = LVCF_WIDTH, .cx = S(300) }));
     ListView_InsertColumn(list, 1, (&(LVCOLUMNW){ .mask = LVCF_WIDTH | LVCF_FMT, .fmt = LVCFMT_RIGHT, .cx = S(250) }));
+    ListView_InsertColumn(list, 2, (&(LVCOLUMNW){ .mask = LVCF_WIDTH }));
     add(p, L"BUTTON", L"&Bring This One Back", WS_TABSTOP, 14, 220, 134, 26, ID_BACK);
     add(p, L"BUTTON", L"&Export...", WS_TABSTOP, 156, 220, 78, 26, ID_EXPORT);
     add(p, L"BUTTON", L"&Import...", WS_TABSTOP, 242, 220, 78, 26, ID_IMPORT);
@@ -197,6 +215,7 @@ static LRESULT CALLBACK options_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         case IDOK:
             if (g_picked) wcscpy(g_settings.game, g_chosen);
             g_settings.look = IsDlgButtonChecked(g_page[MODS], ID_LOOK);
+            g_settings.full_screen = IsDlgButtonChecked(g_page[GAME], ID_FULL);
             g_settings.betas = IsDlgButtonChecked(g_page[GAME], ID_BETAS);
             if (!settings_save(&g_settings)) MessageBoxW(h, L"The Options Could Not Be Saved.", LAUNCHER_NAME, MB_ICONWARNING);
             launcher_refresh();

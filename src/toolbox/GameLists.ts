@@ -5,7 +5,7 @@ import objectNames from '@site/components/game-data/overrides/board-object-overr
 import templateNames from 'virtual:template-names';
 
 type List = any;
-const game = () => (globalThis as any).GAME as { lists: Record<string, List>; levels: Record<string, List> };
+const game = () => (globalThis as any).GAME as { version: string; lists: Record<string, List>; levels: Record<string, List>; keys: List; puzzle: List };
 export const PICTURES = 'https://game.toolbox.example/image/';
 
 // What can stand on the board, as scripts/build-level-editor-board-objects.mjs of the makers' website does it.
@@ -29,6 +29,9 @@ function specialOptions() {
 }
 
 export function gameList(path: string): List {
+  if (path === 'version') return { gameVersion: game().version };
+  if (path === 'keys') return game().keys;
+  if (path === 'puzzle') return game().puzzle;
   const endless = /^raw\/Levels\/endless\/(.+)$/.exec(path)?.[1];
   if (endless === 'version') return {};
   if (endless) return game().levels[`${endless}_dangerroom`];

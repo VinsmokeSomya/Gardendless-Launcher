@@ -23,14 +23,22 @@
     const HIDDEN = /^(lit|Mask|ShadeClipper.*|Buttons|Guide|tide)$/;
     const RACKS = ['torch', 'blade', 'bomb', 'flag', 'nunchaku', 'hammer', 'helmet', 'fan', '3section_staff'];
 
+    // The rules of the plant code puzzle belong to a part of its own scene.
+    async function readPuzzle() {
+        const { scene } = await new Promise((done, error) => cc.resources.loadScene('arcadePlantDecoding', (e, asset) => e ? error(e) : done(asset)));
+        const rules = scene.getComponentsInChildren(cc.Component).map(part => part?.FeatureJson?.json).find(json => json?.MERGES);
+        if (!rules) throw new Error('the plant code puzzle has no rules');
+        return rules;
+    }
+
     async function readLists() {
-        const lists = {}, levels = {};
+        const lists = {}, levels = {}, { KeyListener } = await get('KeyListener');
         for (const { path } of cc.resources.getDirWithPath('json', cc.JsonAsset)) {
             if (/^json\/(Objects|Features)\//.test(path)) lists[path.slice(5)] = (await load(path, cc.JsonAsset))?.json;
         }
         for (const name of [...WORLDS.map(world => `${world}_dangerroom`), ...TEMPLATES]) levels[name] = (await load(`levels/${name}`, cc.JsonAsset))?.json;
         for (const [name, list] of [...Object.entries(lists), ...Object.entries(levels)]) if (!list) throw new Error(`${name} is not there`);
-        tell({ kind: 'file', path: 'Lists.js', text: `globalThis.GAME = ${JSON.stringify({ lists, levels })};` });
+        tell({ kind: 'file', path: 'Lists.js', text: `globalThis.GAME = ${JSON.stringify({ lists, levels, keys: KeyListener.DefaultKeyBinds, puzzle: await readPuzzle() })};` });
         return lists;
     }
 

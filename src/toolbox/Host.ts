@@ -4,7 +4,11 @@ export type Message =
   | { kind: 'state'; ready: boolean; version: string; tool: string }
   | { kind: 'progress'; at: number; of: number }
   | { kind: 'failed'; why: string }
-  | { kind: 'opened'; name: string; text: string }
+  | { kind: 'opened'; tool: string; name: string; text: string }
+  | { kind: 'keys'; keys: Record<string, string> }
+  | { kind: 'tool'; tool: string }
+  | { kind: 'used'; tool: string }
+  | { kind: 'played' }
   | { kind: 'saved'; name: string }
   | { kind: 'told'; text: string };
 

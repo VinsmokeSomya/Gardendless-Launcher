@@ -206,11 +206,11 @@ static void begin_wish(text_buffer *t)
     text_print(t, "{\"id\":\"%08lx%08lx\"", now.dwHighDateTime, now.dwLowDateTime);
 }
 
-static bool end_wish(text_buffer *t)
+static bool end_wish(text_buffer *t, const wchar_t *name)
 {
     wchar_t path[MAX_PATH + 64];
     text_add(t, "}", 1);
-    bool ok = !t->failed && write_file(in_folder(L"Wishes.json", path), t->data, t->length);
+    bool ok = !t->failed && write_file(in_folder(name, path), t->data, t->length);
     text_free(t);
     return ok;
 }
@@ -264,7 +264,7 @@ bool wish_save(const game_data *d, const progress *now, const progress *then)
             text_add(&t, "}", 1);
             t.failed |= all[i].list->text.failed;
         }
-        ok = end_wish(&t);
+        ok = end_wish(&t, L"Wishes.json");
     }
     text_free(&levels.text);
     text_free(&plants.text);
@@ -280,19 +280,79 @@ bool wish_forget(void)
     return DeleteFileW(in_folder(L"Wishes.json", path));
 }
 
+static bool wish_replace(const json *player)
+{
+    if (!is_player(player)) return false;
+    text_buffer t = { 0 };
+    begin_wish(&t);
+    text_print(&t, ",\"replace\":");
+    text_add(&t, player->raw, player->raw_length);
+    return end_wish(&t, L"Wishes.json");
+}
+
 bool save_bring_back(const wchar_t *file)
 {
     json_file f = open_json(file);
-    bool ok = is_player(f.root);
-    if (ok) {
-        text_buffer t = { 0 };
-        begin_wish(&t);
-        text_print(&t, ",\"replace\":");
-        text_add(&t, f.root->raw, f.root->raw_length);
-        ok = end_wish(&t);
-    }
+    bool ok = wish_replace(f.root);
     close_json(&f);
     return ok;
+}
+
+/* ------------------------------------------------------- for the Toolbox */
+
+bool save_replace(const char *text)
+{
+    json *player = json_read(text, strlen(text));
+    bool ok = wish_replace(player);
+    json_free(player);
+    return ok;
+}
+
+static char *copy_raw(const json *j)
+{
+    char *text = j ? malloc(j->raw_length + 1) : NULL;
+    if (text) { memcpy(text, j->raw, j->raw_length); text[j->raw_length] = 0; }
+    return text;
+}
+
+char *save_text(void)
+{
+    json_file save = open_ours(L"Save.json"), wish = open_ours(L"Wishes.json");
+    const json *other = json_get(wish.root, "replace");
+    char *text = copy_raw(other ? other : current_player(save.root));
+    close_json(&wish);
+    close_json(&save);
+    return text;
+}
+
+bool wish_waits(void) { wchar_t path[MAX_PATH + 64]; return GetFileAttributesW(in_folder(L"Wishes.json", path)) != INVALID_FILE_ATTRIBUTES; }
+
+FILETIME save_time(void)
+{
+    wchar_t path[MAX_PATH + 64];
+    WIN32_FILE_ATTRIBUTE_DATA a = { 0 };
+    GetFileAttributesExW(in_folder(L"Save.json", path), GetFileExInfoStandard, &a);
+    return a.ftLastWriteTime;
+}
+
+char *keys_text(void)
+{
+    json_file save = open_ours(L"Save.json");
+    char *text = copy_raw(json_get(save.root, "keys"));
+    close_json(&save);
+    return text;
+}
+
+bool keys_use(const char *keys)
+{
+    json *k = json_read(keys, strlen(keys));   /* it goes into a script, so it has to be what it says */
+    text_buffer t = { 0 };
+    begin_wish(&t);
+    text_print(&t, ",\"keys\":");
+    if (k) text_add(&t, k->raw, k->raw_length);
+    else t.failed = true;
+    json_free(k);
+    return end_wish(&t, L"Keys.json");
 }
 
 static void keep(const json *player, const wchar_t *before)
@@ -325,14 +385,18 @@ bool save_export(const wchar_t *file)
 void save_script_head(text_buffer *script, const wchar_t *version)
 {
     wchar_t path[MAX_PATH + 64], known[24] = L"";
-    json_file wish = open_ours(L"Wishes.json"), data = open_ours(L"Game.json");
+    json_file wish = open_ours(L"Wishes.json"), keys = open_ours(L"Keys.json"), data = open_ours(L"Game.json");
     wide(json_string(data.root, "version"), known, 24);
     text_print(script, "const WISH = ");
     if (wish.root) text_add(script, wish.root->raw, wish.root->raw_length);
     else text_print(script, "null");
+    text_print(script, ";\nconst KEYS = ");
+    if (keys.root) text_add(script, keys.root->raw, keys.root->raw_length);
+    else text_print(script, "null");
     text_print(script, ";\nconst WANTS_DATA = %s;\n", json_get(data.root, "data") && json_number(data.root, "format", 1) == DATA_FORMAT && !wcscmp(known, version) ? "false" : "true");
     if (wish.text && !wish.root) log_line(L"%ls cannot be read and is left out", in_folder(L"Wishes.json", path));
     close_json(&wish);
+    close_json(&keys);
     close_json(&data);
 }
 

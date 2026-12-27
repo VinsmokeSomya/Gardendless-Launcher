@@ -17,6 +17,9 @@ enum { ID_TABS = 100, ID_FOLDER, ID_BROWSE, ID_VERSION, ID_LOOK, ID_CHEATS, ID_L
 /* The names are those of src/toolbox/Shell.vue. */
 static const struct { const wchar_t *id, *name, *text; } tools[] = {
     { L"level", L"Level Editor", L"Build Your Own Levels: Board, Waves and Plants. Save and Play Starts the Game with Them." },
+    { L"keys", L"Keybind Editor", L"Choose Which Key Does What in the Game." },
+    { L"decoding", L"Plant Decoding Assistant", L"Suggests the Next Try in the Plant Code Puzzle of the Arcade." },
+    { L"save", L"Save Editor", L"Change Your Save or a File: Plants, Upgrades, Garden and More. A Copy Is Kept." },
 };
 
 static HWND g_self, g_page[PAGES];

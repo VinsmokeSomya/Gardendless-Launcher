@@ -15,6 +15,7 @@
 #include <ctype.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,8 +27,8 @@
 #define PAGE L"https://toolbox.example/"
 #define PAGE_HOST L"toolbox.example"
 #define GAME_HOST L"game.toolbox.example"
-enum { READ_FORMAT = 1 };              /* a new number makes everybody Get Ready again */
-enum { WM_GAME = WM_APP + 1, WM_READ, WM_SHOW_TOOL };
+enum { READ_FORMAT = 2 };              /* a new number makes everybody Get Ready again */
+enum { WM_GAME = WM_APP + 1, WM_READ };
 enum { SILENCE = 60000 };              /* after so many milliseconds without a word from the quiet game, it is given up */
 
 static HWND g_window;
@@ -37,6 +38,9 @@ static wchar_t g_tool[24] = L"level";
 static wchar_t g_level[MAX_PATH];      /* the file of the level in the editor, or "" */
 static wchar_t g_opened[MAX_PATH];     /* the one that was given to the editor, which may still refuse it */
 static wchar_t g_title[MAX_PATH + 80];
+static bool g_unsaved;                 /* keys or a save were changed and neither used nor saved; the editor of levels keeps its work by itself */
+static enum { FROM_NOWHERE, FROM_GAME, FROM_FILE } g_save_from;   /* the save in the Save Editor */
+static FILETIME g_save_time;
 
 static enum { CALM, READING, PLAYING } g_state;
 static ULONGLONG g_heard;
@@ -244,42 +248,67 @@ static void end_reading(bool started)
     free(why);
 }
 
-/* ---------------------------------------------------------------------- levels */
+/* ----------------------------------------------------- levels, keys and saves */
 
 static void show_title(void)
 {
     wchar_t name[MAX_PATH] = L"";
-    if (*g_level) { wcscpy(name, PathFindFileNameW(g_level)); PathRemoveExtensionW(name); wcscat(name, L" \u00b7 "); }
+    if (*g_level && !wcscmp(g_tool, L"level")) { wcscpy(name, PathFindFileNameW(g_level)); PathRemoveExtensionW(name); wcscat(name, L" \u00b7 "); }
     swprintf(g_title, ARRAYSIZE(g_title), L"%lsPvZ2 Gardendless \u00b7 Toolbox for v%ls", name, g_version);
     SetWindowTextW(g_window, g_title);
 }
 
-static bool ask_level(bool save, wchar_t file[MAX_PATH])
+/* The names are those of Shell.vue. */
+static bool shows(const char *tool) { wchar_t name[24]; swprintf(name, 24, L"%hs", tool); return !wcscmp(g_tool, name); }
+
+static bool ask_file(bool save, wchar_t file[MAX_PATH])
 {
-    OPENFILENAMEW o = { .lStructSize = sizeof o, .hwndOwner = g_window, .lpstrFilter = L"Gardendless Level (*.json)\0*.json;*.json5\0", .lpstrFile = file, .nMaxFile = MAX_PATH, .lpstrDefExt = L"json",
-        .lpstrInitialDir = levels_folder(), .Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | (save ? OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST : OFN_FILEMUSTEXIST) };
+    wchar_t documents[MAX_PATH] = L"";
+    SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, SHGFP_TYPE_CURRENT, documents);
+    OPENFILENAMEW o = { .lStructSize = sizeof o, .hwndOwner = g_window, .lpstrFile = file, .nMaxFile = MAX_PATH, .lpstrDefExt = L"json",
+        .lpstrFilter = shows("level") ? L"Gardendless Level (*.json)\0*.json;*.json5\0" : shows("keys") ? L"Gardendless Keys (*.json)\0*.json\0" : L"Gardendless Save (*.json)\0*.json\0",
+        .lpstrInitialDir = shows("level") ? levels_folder() : shows("save") && !save ? old_saves_folder() : documents,
+        .Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | (save ? OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST : OFN_FILEMUSTEXIST) };
     return save ? GetSaveFileNameW(&o) : GetOpenFileNameW(&o);
 }
 
-static void open_level(void)
+/* {"kind":"opened","tool":"level","name":"My Level.json","text":"..."} */
+static void give_document(const wchar_t *tool, const char *name, const char *text)
+{
+    text_buffer t = { 0 };
+    text_print(&t, "{\"kind\":\"opened\",\"tool\":\"%ls\",\"name\":", tool);
+    text_quote(&t, name);
+    text_print(&t, ",\"text\":");
+    text_quote(&t, text);
+    text_add(&t, "}", 1);
+    tell_page(&t);
+}
+
+static void open_file(void)
 {
     wchar_t file[MAX_PATH] = L"";
     size_t length = 0;
-    if (!ask_level(false, file)) return;
+    if (!ask_file(false, file)) return;
     char *text = read_file(file, &length), *name = to_utf8(PathFindFileNameW(file));
     if (!text || length > 16 << 20) launcher_tell(g_window, L"This File Could Not Be Read", file);
     else {
-        text_buffer t = { 0 };
-        text_print(&t, "{\"kind\":\"opened\",\"name\":");
-        text_quote(&t, name ? name : "");
-        text_print(&t, ",\"text\":");
-        text_quote(&t, text);
-        text_add(&t, "}", 1);
-        tell_page(&t);
-        wcscpy(g_opened, file);
+        give_document(g_tool, name ? name : "", text);
+        if (shows("level")) wcscpy(g_opened, file);
+        if (shows("save")) g_save_from = FROM_FILE;
     }
     free(text);
     free(name);
+}
+
+/* What a level or a player is called, as the name of a file. */
+static void file_name(const char *name, wchar_t file[MAX_PATH])
+{
+    wchar_t *text = to_wide(name);
+    size_t n = 0;
+    for (const wchar_t *c = text; c && *c && n < 80; c++) if (*c >= L' ' && !wcschr(L"\\/:*?\"<>|", *c)) file[n++] = *c;
+    while (n && (file[n - 1] == L'.' || file[n - 1] == L' ')) n--;
+    file[n] = 0;
+    free(text);
 }
 
 /* The first time, or for Save As, it asks for the file. */
@@ -287,16 +316,10 @@ static bool save_level(const json *m, bool as)
 {
     const char *text = json_string(m, "text");
     if (as || !*g_level) {
-        wchar_t file[MAX_PATH] = L"", *name = to_wide(json_string(m, "name"));
+        wchar_t file[MAX_PATH] = L"";
         if (*g_level) wcscpy(file, g_level);
-        else if (name) {
-            size_t n = 0;
-            for (const wchar_t *c = name; *c && n < 80; c++) if (*c >= L' ' && !wcschr(L"\\/:*?\"<>|", *c)) file[n++] = *c;
-            while (n && (file[n - 1] == L'.' || file[n - 1] == L' ')) n--;
-            file[n] = 0;
-        }
-        free(name);
-        if (!ask_level(true, file)) return false;
+        else file_name(json_string(m, "name"), file);
+        if (!ask_file(true, file)) return false;
         wcscpy(g_level, file);
     }
     if (!write_file(g_level, text, strlen(text))) { launcher_tell(g_window, L"The Level Could Not Be Saved", g_level); return false; }
@@ -305,26 +328,77 @@ static bool save_level(const json *m, bool as)
     return true;
 }
 
+/* Keys and saves are given to the game. A file of them is a copy, so it always asks where. */
+static void save_copy(const json *m)
+{
+    wchar_t file[MAX_PATH] = L"";
+    const char *text = json_string(m, "text");
+    file_name(json_string(m, "name"), file);
+    if (!ask_file(true, file)) return;
+    if (write_file(file, text, strlen(text))) tell_text("saved", "name", PathFindFileNameW(file));
+    else launcher_tell(g_window, L"The File Could Not Be Saved", file);
+}
+
+static void give_my_save(void)
+{
+    char *text = save_text();
+    if (text) {
+        g_save_from = FROM_GAME;
+        g_save_time = save_time();
+        give_document(L"save", "", text);
+    } else tell_text("told", "text", L"Your Save Is Not Known Yet. Press Play in the Launcher Once.");
+    free(text);
+}
+
+static void give_my_keys(void)
+{
+    char *keys = keys_text();
+    text_buffer t = { 0 };
+    text_print(&t, "{\"kind\":\"keys\",\"keys\":");
+    text_add(&t, keys ? keys : "{}", keys ? strlen(keys) : 2);
+    text_add(&t, "}", 1);
+    free(keys);
+    tell_page(&t);
+}
+
+/* The save in the editor may be an old one. The game keeps a copy of the player's, but nobody should lose something without knowing it. */
+static bool may_replace(void)
+{
+    FILETIME now = save_time();
+    const wchar_t *kept = L"The Launcher Keeps a Copy of Your Save. You Find It in Options, under Saves.";
+    if (g_save_from == FROM_FILE && !launcher_ask(g_window, L"Replace Your Save with This One?", kept, L"&Replace")) return false;
+    if (g_save_from == FROM_GAME && CompareFileTime(&now, &g_save_time) && !launcher_ask(g_window, L"You Have Played Since You Opened This Save. Replace the Newer One?", kept, L"&Replace")) return false;
+    return !wish_waits() || launcher_ask(g_window, L"Drop the Changes That Wait for the Next Play?", L"They Are from the Cheat Window or the Saves Page. This Save Takes Their Place.", L"&Drop Them");
+}
+
 static void hear_game(const char *message, size_t length) { save_hear(message, length, g_version); }
 
-static void play_level(const json *m)
+/* Play from here: a level, the keys, or a save. */
+static void play(const json *m)
 {
     if (g_state != CALM) return;
-    if (game_runs(g_game)) { launcher_tell(g_window, L"The Game Is Already Open", L"Close It First. Then Press Save and Play Again."); return; }
-    if (!save_level(m, false)) return;
+    if (game_runs(g_game)) { launcher_tell(g_window, L"The Game Is Already Open", L"Close It First. Then Try Again."); return; }
+    const char *text = json_string(m, "text");
+    json *level = NULL;
+    if (shows("level")) {
+        if (!save_level(m, false)) return;
+        if (!(level = json_read(text, strlen(text)))) return;   /* it goes into a script, so it has to be what it says */
+    } else if (shows("keys") ? !keys_use(text) : !may_replace() || !save_replace(text)) return;
     text_buffer script = { 0 };
     save_script_head(&script, g_version);
     launcher_script(&script, IDR_SAVE);
     if (g_settings.look) launcher_script(&script, IDR_LOOK);
-    const char *text = json_string(m, "text");
-    json *level = json_read(text, strlen(text));   /* it goes into a script, so it has to be what it says */
-    text_print(&script, "const LEVEL = ");
-    if (level) text_add(&script, level->raw, level->raw_length);
-    else script.failed = true;
-    text_print(&script, ";\n");
-    launcher_script(&script, IDR_LEVEL);
+    if (level) {
+        text_print(&script, "const LEVEL = ");
+        text_add(&script, level->raw, level->raw_length);
+        text_print(&script, ";\n");
+        launcher_script(&script, IDR_LEVEL);
+    }
     json_free(level);
-    if (!script.failed && start_game(g_game, script.data, hear_game, g_window, WM_GAME)) { g_state = PLAYING; tell_text("told", "text", L"Starting the Game..."); }
+    if (!script.failed && start_game(g_game, script.data, hear_game, g_window, WM_GAME)) {
+        g_state = PLAYING;
+        tell_text("used", "tool", g_tool);
+    }
     text_free(&script);
 }
 
@@ -337,12 +411,16 @@ static void on_page(const char *text)
     if (!strcmp(kind, "hello")) tell_state();
     else if (!strcmp(kind, "prepare")) begin_reading();
     else if (!strcmp(kind, "stop")) { if (g_state == READING) stop_quiet_game(); }
-    else if (!strcmp(kind, "open")) open_level();
+    else if (!strcmp(kind, "tool")) { swprintf(g_tool, ARRAYSIZE(g_tool), L"%.20hs", json_string(m, "tool")); show_title(); }
+    else if (!strcmp(kind, "unsaved")) g_unsaved = json_true(m, "is");
+    else if (!strcmp(kind, "my-save")) give_my_save();
+    else if (!strcmp(kind, "my-keys")) give_my_keys();
+    else if (!strcmp(kind, "open")) open_file();
     else if (!strcmp(kind, "opened")) { wcscpy(g_level, g_opened); show_title(); }
     else if (!strcmp(kind, "new")) { *g_level = 0; show_title(); }
     else if (!strcmp(kind, "save")) save_level(m, false);
-    else if (!strcmp(kind, "save-as")) save_level(m, true);
-    else if (!strcmp(kind, "play")) play_level(m);
+    else if (!strcmp(kind, "save-as")) { if (shows("level")) save_level(m, true); else save_copy(m); }
+    else if (!strcmp(kind, "play")) play(m);
     json_free(m);
 }
 
@@ -486,13 +564,22 @@ static void on_game(int what)
     g_state = CALM;
     ShowWindow(g_window, SW_SHOW);
     SetForegroundWindow(g_window);
-    if (what == GAME_NOT_STARTED) launcher_tell(g_window, L"The Game Could Not Be Started", L"It Ended by Itself, Twice. Your Level Is Saved.");
+    if (what == GAME_ENDED) tell_text("played", "tool", g_tool);
+    else launcher_tell(g_window, L"The Game Could Not Be Started", L"It Ended by Itself, Twice. What You Made Is Saved and Counts at the Next Play.");
 }
 
 static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
 {
     switch (message) {
     case WM_GAME: on_game((int)wp); return 0;
+    case WM_COPYDATA: {   /* another tool was opened from Options */
+        const COPYDATASTRUCT *c = (const COPYDATASTRUCT *)lp;
+        wchar_t tool[ARRAYSIZE(g_tool)] = L"";
+        if (g_state != CALM || !c->lpData || c->cbData >= sizeof tool) return FALSE;
+        memcpy(tool, c->lpData, c->cbData);
+        tell_text("tool", "tool", tool);
+        return TRUE;
+    }
     case WM_READ: {
         text_buffer t = { 0 };
         text_print(&t, "{\"kind\":\"progress\",\"at\":%d,\"of\":%d}", (int)wp, (int)lp);
@@ -517,6 +604,7 @@ static LRESULT CALLBACK window_proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     }
     case WM_CLOSE:
         if (g_state == PLAYING) return 0;   /* the game would end with us */
+        if (g_unsaved && !launcher_ask(h, L"Close without Using Your Changes?", L"They Are in the Keybind Editor or the Save Editor.", L"&Close")) return 0;
         DestroyWindow(h);
         return 0;
     case WM_DESTROY:
@@ -532,12 +620,14 @@ int toolbox_run(HINSTANCE self, const wchar_t *line, int show)
 {
     const wchar_t *tool = wcsstr(line, L"--toolbox=");
     HWND open = FindWindowW(WINDOW, NULL);
+    if (tool) { size_t n = wcscspn(tool += 10, L" \""); if (n && n < ARRAYSIZE(g_tool)) { wmemcpy(g_tool, tool, n); g_tool[n] = 0; } }
     if (open) {
+        COPYDATASTRUCT c = { .cbData = (DWORD)(wcslen(g_tool) * sizeof *g_tool), .lpData = g_tool };
+        if (tool) SendMessageTimeoutW(open, WM_COPYDATA, 0, (LPARAM)&c, SMTO_ABORTIFHUNG, 2000, NULL);
         if (IsIconic(open)) ShowWindow(open, SW_RESTORE);
         SetForegroundWindow(open);
         return 0;
     }
-    if (tool) { size_t n = wcscspn(tool += 10, L" \""); if (n && n < ARRAYSIZE(g_tool)) { wmemcpy(g_tool, tool, n); g_tool[n] = 0; } }
     log_to(L"toolbox.log");
     settings_load(&g_settings);
     log_line(L"Toolbox " LAUNCHER_VERSION);

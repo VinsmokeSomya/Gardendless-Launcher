@@ -4,6 +4,7 @@
  * In our folder:  Game.json    worlds, plants and pictures of the installed version, read by Save.js at its first start
  *                 Save.json    the newest copy of the save, from the last time the game ran
  *                 Wishes.json  what the next Play puts into the save
+ *                 Keys.json    the keys from the Keybind Editor, which the game takes over once
  *                 Old Saves\   a copy from before each change, in the format of the game's own Export */
 #pragma once
 #include "Json.h"
@@ -63,6 +64,18 @@ bool wish_forget(void);
 
 /* An old copy, or a file that the game exported, for the next Play. False: it is no save. */
 bool save_bring_back(const wchar_t *file);
+/* For the Save Editor: the player's save as the next Play would find it, without the wishes of the cheat window. Free it; NULL: no copy of it yet. */
+char *save_text(void);
+/* The same as save_bring_back, from a text. */
+bool save_replace(const char *text);
+/* True when the next Play changes the save. */
+bool wish_waits(void);
+/* When the game last changed the save, for a comparison. */
+FILETIME save_time(void);
+/* For the Keybind Editor: the player's keys as {"Game_Pause":"SPACE",...}; free it. NULL: not known yet. */
+char *keys_text(void);
+/* The next Play gives these to the game, {"Game_Pause":"KEY_P"}. The others stay as they are. */
+bool keys_use(const char *keys);
 /* Puts the newest copy into the old ones, before a change of the game. */
 void save_keep(void);
 /* Writes the newest copy in the format of the game's Export. */
@@ -72,7 +85,7 @@ bool save_describe(const game_data *d, const wchar_t *file, wchar_t *text, int s
 /* The folder of the old copies, with a \ at its end. */
 const wchar_t *old_saves_folder(void);
 
-/* The two lines above Save.js. */
+/* The lines above Save.js. */
 void save_script_head(text_buffer *script, const wchar_t *version);
 /* A message from Save.js. It comes on the game's thread, while the launcher's windows are hidden. */
 void save_hear(const char *message, size_t length, const wchar_t *version);

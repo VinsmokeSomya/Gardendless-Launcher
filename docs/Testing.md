@@ -26,6 +26,8 @@
 10. **Toolbox:** Get Ready as a new player, Cancel, and closing in the middle: no game window is ever seen, and no game is left running. Save, Save As, Open, a broken
     file, a new level after a saved one: no other file is overwritten. Save and Play: the level starts, and the Toolbox comes back after the game.
     Without WebView2, and without the game: a clear message.
+11. **Keys and saves in the Toolbox:** a changed key works in a level, and the keys changed before are still there, also for a new player. A changed save is in the game after
+    Use and Play, and the old one is in Old Saves. The three questions before a save is replaced. A wrong file changes nothing. Closing with unused changes asks.
 
 ## Tested for 1.0.0
 

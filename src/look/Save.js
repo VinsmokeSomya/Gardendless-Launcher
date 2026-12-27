@@ -5,10 +5,12 @@
 //   2. sends the launcher the save whenever it has changed, for the cheat window and the copies,
 //   3. the first time a version of the game runs: sends its worlds, plants and pictures, so that the launcher needs none of its own.
 //
-// The launcher writes these two lines above this file:   const WISH = ... or null;   const WANTS_DATA = true or false;
+//   4. gives the game the keys from the Keybind Editor, once.
+//
+// The launcher writes these lines above this file:   const WISH = ... or null;   const KEYS = ... or null;   const WANTS_DATA = true or false;
 (() => {
     if (!location.href.includes('renderer/index.html') || typeof tellLauncher !== 'function') return;
-    const SAVE = 'PvZ2_PlayerProperties', SETTINGS = 'PvZ2_Settings', DONE = 'GardendlessLauncher_Done';
+    const SAVE = 'PvZ2_PlayerProperties', SETTINGS = 'PvZ2_Settings', DONE = 'GardendlessLauncher_Done', KEYS_DONE = 'GardendlessLauncher_Keys';
     const LOCKED = 0, FINISHED = 4, OBTAINED = 2;   // the game's own numbers for a level, and for a plant or an upgrade
     const tell = message => tellLauncher(JSON.stringify(message));
     const read = (name, otherwise) => { try { return JSON.parse(localStorage.getItem(name)) ?? otherwise; } catch { return otherwise; } };
@@ -63,10 +65,10 @@
     // The game writes its save very often, mostly without a change.
     let sent = '';
     function send() {
-        const text = localStorage.getItem(SAVE), list = text === sent ? [] : players();
+        const keys = read(SETTINGS, {}).KeyBinds, text = localStorage.getItem(SAVE) + JSON.stringify(keys), list = text === sent ? [] : players();
         if (!list.length) return;
         sent = text;
-        tell({ kind: 'save', index: index(list), players: list });
+        tell({ kind: 'save', index: index(list), players: list, keys });
     }
     send();
     setInterval(send, 5000);
@@ -151,6 +153,22 @@
         });
         data.sheet = canvas.toDataURL('image/png').split(',')[1];
         tell(data);
+    }
+
+    // The keys are set in the running game: a new player has no settings before that, and the game would not make good ones out of ours.
+    async function useKeys() {
+        const { KeyListener } = await get('KeyListener'), settings = read(SETTINGS, {});
+        KeyListener.KeyBinds = settings.KeyBinds = { ...KeyListener.KeyBinds, ...settings.KeyBinds, ...KEYS.keys };
+        localStorage.setItem(SETTINGS, JSON.stringify(settings));
+        localStorage.setItem(KEYS_DONE, KEYS.id);
+        send();
+    }
+    if (KEYS && localStorage.getItem(KEYS_DONE) !== KEYS.id) {
+        const waiting = setInterval(() => {
+            if (typeof cc === 'undefined' || cc.director?.getScene()?.name !== 'mainScene' || !localStorage.getItem(SETTINGS)) return;
+            clearInterval(waiting);
+            useKeys().catch(error => tell({ kind: 'failed', why: `keys: ${error.message}` }));
+        }, 100);
     }
 
     if (WANTS_DATA) {

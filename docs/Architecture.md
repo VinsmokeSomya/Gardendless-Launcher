@@ -35,7 +35,7 @@ Launcher ── starts ──> PvZ2_GE.exe --remote-debugging-pipe
 | `src/game/Versions.c` | Which versions of the game are out, asked at GitHub at most once an hour |
 | `src/game/Download.c` | Gets the game's Setup from its makers, goes on after a break, and compares it with its checksum |
 | `src/game/Json.c` | A small reader for JSON |
-| `src/look/Save.js` | Runs before the game's own code: grants the wishes, and sends the save, the worlds, the plants and their pictures |
+| `src/look/Save.js` | Runs before the game's own code: grants the wishes, gives the game new keys, and sends the save, the worlds, the plants and their pictures |
 | `src/look/Look.js` | The look. The switches follow the color that the game gives each setting's row |
 | `src/launcher/Toolbox.c` | The window of the Toolbox, its files, and Get Ready |
 | `src/toolbox/` | Our frame around the makers' tools: a page in TypeScript and Vue, built by `scripts/build/Build-Toolbox.ps1` |
@@ -59,16 +59,20 @@ plants and worlds. It has no checksum.
 
 The makers of the game have tools on their [website](https://pvzge.com/en/useful-tool/), under Apache 2.0. We show them in a window of our own, without internet.
 
-- **A process of its own.** Options starts the same program with `--toolbox=level`. When its window is closed, all of its memory is free again. A second
-  start shows the window that is open.
+- **A process of its own.** Options starts the same program with `--toolbox=level`, `keys`, `decoding` or `save`. When its window is closed, all of its memory is free again. A second
+  start shows the window that is open, with the other tool.
 - **C is the frame, WebView2 shows the page.** WebView2 is the part of Windows that shows web pages inside programs. The page is in our program and is
   unpacked into the cache. It may load only its own files and those from the game, nothing from the internet.
 - **Their code is not in our repo**, because lists of the game are among it. The build gets it at a fixed commit and leaves those lists out.
 - **Get Ready** fills them in, once for each version of the game: it starts the game without a window or sound and with a save folder of its own, and `Read.js`
   sends the lists, the levels and the pictures. That takes about 50 seconds. A broken part stops the game's drawing loop, so this never happens while
   somebody plays, and a picture that fails is only left out.
+- **Keybind Editor.** It shows the keys that the game reported last. Use and Play writes only the changed ones into `Keys.json`, and `Save.js` gives them to the game
+  once. The rules of the plant code puzzle, which the Plant Decoding Assistant needs, are read by Get Ready like everything else.
+- **Save Editor.** Use and Play makes the whole save a wish, as if an old copy is brought back, so the game keeps a copy of the one before. It asks first when the save
+  is from a file, when somebody has played since it was opened, and when changes from the cheat window still wait. It has nothing else to do with the cheat window.
 - **Save and Play** saves the level, starts the game with the player's own save, and hides the Toolbox until the game ends. While the title gets brighter, the
-  game ignores every wish to go somewhere, so `Level.js` waits for that.
+  game ignores every wish to go somewhere, so `Level.js` waits until it is over, and tries again when the game has not moved.
 
 | Folder | What is in it |
 |---|---|

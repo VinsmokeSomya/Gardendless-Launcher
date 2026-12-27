@@ -31,6 +31,12 @@
 12. **Almanac:** open every plant and press all its buttons: no error in the page. Search, world, family, and back to the same place in the list. The links from the Level Editor and the Save Editor.
     With 150 % scaling nothing is cut off.
 
+## Tested for 1.1.0
+
+On December 27, 2026, with 0.16.31 on Windows 11, with the packages themselves: 1 with a cut and a damaged download, but without running the game's Setup again; 3 with a world, coins and
+gems, Undo and a wrong number; 8 with an update from 1.0.0 in 3 seconds and both answers of the uninstaller; 9; 10 with a boss level too; 11; 12 with 229 plants and 798 buttons. 2, 4, 5, 6
+and 7 were not repeated, because nothing in them has changed. **Not tested:** Windows 10, an ARM PC, a real screen with scaling, a second monitor.
+
 ## Tested for 1.0.0
 
 All of the above on December 26 and 27, 2026, with 0.16.31 on Windows 11, and 7 with 0.16.44. After the release, an older launcher found

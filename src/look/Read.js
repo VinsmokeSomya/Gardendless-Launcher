@@ -136,6 +136,9 @@
     const displays = prefab => prefab.data.getComponentsInChildren(cc.js.getClassByName('dragonBones.ArmatureDisplay')).filter(display => display.dragonAsset && display.dragonAtlasAsset?.texture);
 
     // The icons of the plant families and of sun cost, damage and so on, and the backgrounds of the game's own almanac.
+    // The colors of the families are those of the makers' website; the game's own are harsher.
+    const FAMILY = { Cold: [44, 130, 214], Defence: [180, 137, 71], Electricity: [72, 180, 161], Explosive: [255, 126, 37], Fire: [222, 40, 38], Lobber: [134, 82, 67], Magic: [250, 71, 193], Melee: [50, 157, 70],
+        Peashooter: [122, 189, 72], Poison: [146, 62, 172], Shadow: [130, 104, 147], Sharp: [74, 74, 74], Slow: [171, 171, 171], Sun: [255, 205, 14] };
     async function readIcons() {
         const { plants } = await get('Plants');
         await new Promise(done => cc.resources.loadScene('almanacScene', done));
@@ -147,8 +150,17 @@
                 return figure;
             }));
             for (const animation of figure?.animation ?? []) {
-                const shown = figure.skin[0].slot.find(s => s.name === icon).display[shownAt(animation, figure.slot.find(s => s.name === icon))], part = shown && from.parts.get(shown.path ?? shown.name);
-                if (part) picture(`image/${folder}/${animation.name}.webp`, cutOut({ rect: part, texture: { image: { data: from.image } } }), .9);
+                const part = slot => {
+                    const shown = figure.skin[0].slot.find(s => s.name === slot).display[shownAt(animation, figure.slot.find(s => s.name === slot))], rect = shown && from.parts.get(shown.path ?? shown.name);
+                    return rect && cutOut({ rect, texture: { image: { data: from.image } } });
+                };
+                const drawn = part(icon);
+                if (folder === 'stat') { if (drawn) picture(`image/stat/${animation.name}.webp`, drawn, .9); continue; }
+                // A family is a white sign on a white circle that gets a color. "Nope", no family, is the circle alone.
+                const circle = colored(cutOut({ rect: from.parts.get('a_family/mintfam_banner'), texture: { image: { data: from.image } } }), ...FAMILY[animation.name] ?? [255, 255, 255]);
+                const { width, height } = circle, size = 1.07;   // the sign is drawn that much larger than the circle
+                if (drawn) circle.getContext('2d').drawImage(drawn, (width - drawn.width * size) / 2, (height - drawn.height * size) / 2, drawn.width * size, drawn.height * size);
+                picture(`image/family/${animation.name}.webp`, circle, .9);
             }
             if (!figure) failed.push(folder);
         }
@@ -158,19 +170,38 @@
     // The pictures on the buttons of a moving plant. The game has them in many places.
     async function readButtons() {
         const FRAMES = { 'change-form': 'BeghouledShuffleUp', coin: 'CoinIcon', 'costume-roller': 'costume_roller', play: 'DeltaArrow', preview: 'DecksIcon', 'reset-food': 'ReloadMemoryCards', 'scene-ship': 'shipIcon' };
-        const SHEETS = { butter: 'butter', 'plant-food': 'plantFoodIcon', 'watering-can': 'water_pour/bucket' };
+        const SHEETS = { butter: 'butter', 'plant-food': 'plantFoodIcon', 'watering-can': 'water_pour/bucket', freeze: 'prj/iceburg' };
         const send = (name, canvas) => canvas ? picture(`image/control/${name}.webp`, canvas, .9) : failed.push(`button ${name}`);
         await new Promise(done => cc.resources.loadScene('zenGardenScene', done));
+        await Promise.all(['plants/SnowPeaDIS', 'plants/SnowPeaPLANT'].map(path => load(path, cc.Prefab)));
         for (const [name, frame] of Object.entries(FRAMES)) { const found = loaded(cc.SpriteFrame, f => f.name === frame); send(name, found && cutOut(found)); }
         for (const [name, path] of Object.entries(SHEETS)) {
             let part;
-            const atlas = loaded(cc.js.getClassByName('dragonBones.DragonBonesAtlasAsset'), a => a.texture && (part = JSON.parse(a.atlasJson).SubTexture.find(p => p.name === path)));
+            const atlas = loaded(cc.js.getClassByName('dragonBones.DragonBonesAtlasAsset'), a => a.texture && a.atlasJson.includes(path) && (part = JSON.parse(a.atlasJson).SubTexture.find(p => p.name === path)));
             send(name, atlas && cutOut({ rect: part, texture: atlas.texture }));
+        }
+        // The strip of ice at Snow Pea's Plant Food: a flat ground, and the ice on it.
+        const ice = loaded(cc.Prefab, p => p.name === 'SnowPeaFoodIcetilePAR');
+        for (const [name, node] of [['ice-ground', 'bg'], ['ice', 'face']]) {
+            const sprite = ice?.data.getComponentsInChildren(cc.Sprite).find(s => s.node.name === node), { r, g, b } = sprite?.color ?? {};
+            send(name, sprite?.spriteFrame && colored(cutOut(sprite.spriteFrame), r, g, b));
         }
         const vase = await load('vases/TutorialZombieVASE', cc.Prefab), from = displays(vase).map(sheet).find(s => s.figures.some(f => f.name === 'Sun'));
         const canvas = Object.assign(document.createElement('canvas'), { width: 214, height: 214 }), pen = canvas.getContext('2d');
         pen.translate(107, 107);
         send('sun', from && drawFigure(pen, from, 'Sun', 'Normal') && canvas);
+    }
+
+    // What is white gets this color, as the game does it.
+    function colored(canvas, red, green, blue) {
+        const pen = canvas.getContext('2d'), shape = whole(canvas);
+        pen.globalCompositeOperation = 'multiply';
+        pen.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.globalCompositeOperation = 'destination-in';
+        pen.drawImage(shape, 0, 0);
+        pen.globalCompositeOperation = 'source-over';
+        return canvas;
     }
 
     function cutOut({ rect, rotated, texture }) {

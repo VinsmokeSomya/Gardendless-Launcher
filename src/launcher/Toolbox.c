@@ -27,7 +27,7 @@
 #define PAGE L"https://toolbox.example/"
 #define PAGE_HOST L"toolbox.example"
 #define GAME_HOST L"game.toolbox.example"
-enum { READ_FORMAT = 4 };              /* a new number makes everybody Get Ready again */
+enum { READ_FORMAT = 5 };              /* a new number makes everybody Get Ready again */
 enum { WM_GAME = WM_APP + 1, WM_READ };
 enum { SILENCE = 60000 };              /* after so many milliseconds without a word from the quiet game, it is given up */
 

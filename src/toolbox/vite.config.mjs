@@ -25,20 +25,20 @@ function almanac(code, file, id) {
     ['imageExists: existsSync(getImageFile(image)),', ''],
     ["icon: labelEntry?.icon ?? '',", 'icon: statIcon(kind, type),'],
     ["icon: `/assets/wikicon/${familyIconName || 'None'}_familyicon.webp`,", 'icon: familyIcon(familyCode),']);
-  if (name === 'AlmanacDirectoryPage.vue') return id.includes('?') ? code : swap(['<img src="/assets/wikicon/All_familyicon.webp" alt="" width="42" height="42">', '<b>All</b>']);
+  if (name === 'AlmanacDirectoryPage.vue') return id.includes('?') ? code : swap(['<img src="/assets/wikicon/All_familyicon.webp" alt="" width="42" height="42">', `<img src="https://game.toolbox.example/image/stat/FAMILY.webp" alt="" width="42" height="42">`]);
   if (name === 'plant-animation-player.js') return swap(
     ["import lightTextureUrl from './assets/plant-food-light/texture.png';", `import { figureFolder } from ${LISTS};`],
-    ["import { createSnowPeaIce, loadSnowPeaIce } from './plant-snow-pea-ice';\n", 'const createSnowPeaIce = null;\n'],   // a picture that is part of their code
-    ["(code === 'snowpea' || config.pack === 'snowpea') && loadSnowPeaIce(readImage, signal),", 'null,'],
     ['`${assetRoot}/${name}`', 'figureFolder(name)'], ['/texture.png`', '/texture.webp`'],
     ['readImage(lightTextureUrl, signal)', "loadRigAssets('plant-food-light')"],
     // The game's figures are made with 30 pictures a second. More only costs power.
     ['app.ticker.add(ticker => {', 'app.ticker.maxFPS = 30;\n    app.ticker.add(ticker => {']);
+  if (name === 'plant-snow-pea-ice.js') return swap(["import baseUrl from './assets/snow-pea-ice/base.png';", "const baseUrl = 'https://game.toolbox.example/image/control/ice-ground.webp';"],
+    ["import iceUrl from './assets/snow-pea-ice/ice.png';", "const iceUrl = 'https://game.toolbox.example/image/control/ice.webp';"]);
   if (name === 'plant-animation-effects.js') return swap(['factory.parseDragonBonesData(lightSkeleton, key);', 'factory.parseDragonBonesData(light[0], key);'], ['factory.parseTextureAtlasData(lightAtlas, texture, key);', 'factory.parseTextureAtlasData(light[1], texture, key);'],
     ['createPlantFoodLight(PIXI, factory, stage, image, position, scale) {', 'createPlantFoodLight(PIXI, factory, stage, light, position, scale) {\n  const image = light[2];']);
-  // The pictures on their buttons: the game has the same ones, or some that say the same.
+  // The pictures on their buttons: the game has the same ones.
   if (name === 'PlantAnimation.vue' || name === 'AlmanacEntityPage.vue') {
-    const same = { attack: 'stat/DAMAGE', block: 'stat/TOUGHNESS', freeze: 'family/Cold' }, wiki = { 'Special2I': 'stat/SPECIAL', 'Fila-mint_familyicon': 'family/Electricity', 'Appease-mint_familyicon': 'family/Peashooter' };
+    const same = { attack: 'stat/DAMAGE', block: 'stat/TOUGHNESS' }, wiki = { 'Special2I': 'stat/SPECIAL', 'Fila-mint_familyicon': 'family/Electricity', 'Appease-mint_familyicon': 'family/Peashooter' };
     return code.replace(/controlsPath \+ '([\w-]+)\.(?:png|webp)'/g, (_, button) => `controlsPath + '${same[button] ?? `control/${button}`}.webp'`)
       .replace("const controlsPath = '/assets/almanac-animation/controls/';", "const controlsPath = 'https://game.toolbox.example/image/';")
       .replace(/\/assets\/almanac-animation\/controls\/(\w+)\.webp(?=')/g, (all, button) => button === 'action' ? all : `https://game.toolbox.example/image/control/${button}.webp`)

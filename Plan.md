@@ -36,7 +36,7 @@ Keybind Editor, Plant Decoding Assistant, Save Editor, and the [Almanac](https:/
 What still counts for step 5:
 
 - **Not tested yet:** Windows 10, a real screen with scaling (the page itself is tested at 150 %), a full disk during Get Ready, an update from 1.0.0 to a launcher with the Toolbox.
-- **Pictures** of the rails are not read from the game; the editor does not ask for them. The Almanac leaves out the strip of ice at the Plant Food of the Snow Pea, and the view for developers.
+- **Pictures** of the rails are not read from the game; the editor does not ask for them. The Almanac leaves out the view for developers, and has Windows' letters instead of the game's (the owner's choice).
 - **An idea, not decided:** a list My Levels, to start a saved level without the editor.
 - **For the release:** `VERSION`, the release notes, `docs/History/1.1.0.md`, and the README with a picture of the Toolbox.
 

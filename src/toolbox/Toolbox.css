@@ -41,9 +41,10 @@ html, body { height: 100%; margin: 0; background: #1b1a16; color: #f3ead3; font:
 #app .almanac .almanac-hero { padding: .7rem 1.1rem; }
 #app .almanac .almanac-hero h1 { font-size: 1.7rem; }
 #app .almanac .toolbar-switches { display: none; }
-#app .almanac .family-option--all { font-size: 13px; }
+#app .almanac .family-option--all img { border-radius: 50%; }
 #app .almanac .animation .clips button { border: 3px solid #c08a3e; }
 #app .almanac .animation .clips button::after { content: none; }
-#app .almanac .animation .clips img:is([src*='/stat/'], [src*='/family/']) { width: 74%; height: 74%; border-radius: 6px; }
+#app .almanac .animation .clips img[src*='/stat/'] { width: 74%; height: 74%; border-radius: 6px; }
+#app .almanac .animation .clips img[src*='/family/'] { width: 90%; height: 90%; }
 #app .almanac .stage-switch--play { border: 3px solid #c08a3e; background: radial-gradient(ellipse at 40% 25%, #8e9d42, #4b652c 60%, #293b1a 90%); }
 #app .almanac .stage-switch--play img { transform: rotate(90deg); }
